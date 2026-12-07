@@ -22,7 +22,7 @@ module.exports = {
         return this.getStream();
     },
 
-    recive() {
+    receive() {
         return this;
     },
 

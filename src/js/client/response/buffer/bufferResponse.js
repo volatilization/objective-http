@@ -3,7 +3,7 @@ module.exports = {
         return this.body;
     },
 
-    recive() {
+    receive() {
         return new Promise((resolve, reject) => {
             try {
                 this.getStream().on('error', (e) => {

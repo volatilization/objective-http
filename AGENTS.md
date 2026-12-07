@@ -20,7 +20,6 @@ Run a single test file: `node --test test/e2e/server.js`.
 - e2e tests bind real ports: 8080 (`test/e2e/server.js`), 8090 (`test/e2e/client.js`). Runs fail if those ports are taken or tests run in parallel.
 - Coverage gate reads the line percentage from the `all files` row of `node --test` coverage output (test files are excluded automatically). `index.js` barrels are measured too — keep them trivial.
 - Coverage threshold = `COVERAGE_MIN_PERCENT` from `.env` (gitignored, local) then `.common.env` (committed). CI takes it from repo variables.
-- Request/response methods are misspelled `recive()` (not `receive`). Do not "fix" this spelling — tests and README call it as-is.
 - Client response headers arrive as a `Headers` instance; JSON responses convert them to plain objects via `Object.fromEntries`.
 - All usage examples live in `docs/*.md`. The npm package is limited to `files: ["src"]` (plus auto-included `package.json`, `README.md`, `LICENSE`), so `docs/` is never published — README links to the docs with absolute GitHub URLs (`blob/master/...`); update the branch in the links if the default branch changes.
 - Buffer JSON request/response types are exported as `jsonBufferRequest`/`jsonBufferResponse` (same pattern for `client*`); there is no `serverJsonRequest` export.

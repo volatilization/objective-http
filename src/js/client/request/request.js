@@ -26,7 +26,7 @@ module.exports = {
                     ...this.getResponse(),
                     stream: responseStream,
                 })
-                    .recive()
+                    .receive()
                     .then(resolve)
                     .catch(reject);
             };
