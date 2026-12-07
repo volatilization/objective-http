@@ -15,6 +15,10 @@ module.exports = {
         return this.options;
     },
 
+    getBody() {
+        return this.body;
+    },
+
     send() {
         return new Promise((resolve, reject) => {
             const responseHandler = (responseStream) => {
@@ -43,7 +47,11 @@ module.exports = {
                 );
             });
 
-            requestStream.end();
+            if (this.getBody()) {
+                this.getBody().pipe(requestStream);
+            } else {
+                requestStream.end();
+            }
         });
     },
 
@@ -55,6 +63,7 @@ module.exports = {
             response: proxy.response,
             url: proxy.url,
             options: proxy.options,
+            body: proxy.body,
         };
     },
 };

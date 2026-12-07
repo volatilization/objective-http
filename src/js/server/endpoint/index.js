@@ -1,14 +1,7 @@
 const endpoint = require('./endpoint');
-const { endpoints, routeMapEndpoints } = require('./many');
-const { chunkEndpoint } = require('./chunk');
+const endpoints = require('./endpoints');
 
 module.exports = {
     endpoint,
-    many: {
-        endpoints: { ...endpoint, ...endpoints },
-        routeMapEndpoints: { ...endpoint, ...routeMapEndpoints },
-    },
-    chunk: {
-        chunkEndpoint: { ...endpoint, ...chunkEndpoint },
-    },
+    endpoints: { ...endpoint, ...endpoints },
 };

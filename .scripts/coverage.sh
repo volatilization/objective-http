@@ -22,20 +22,14 @@ if (($test_exit_code != 0)); then
     exit 1;
 fi
 
-# Debug: show coverage report section extraction
-coverage_report=$(echo "$test_result" | sed -n '/start of coverage report/,/end of coverage report/p')
-echo "[debug] Coverage report section:"
-echo "$coverage_report"
-
+# Line coverage from the "all files" row of the coverage report
 coverage_percent=$(
-    echo "$coverage_report" \
-    | grep '\.js' \
-    | grep -v '/test/' \
-    | grep -v 'index.js' \
-    | awk -F'|' '{gsub(/ /, "", $2); s+=$2} END {if (s > 0) printf "%.2f", s/NR; else printf "%.2f", 0}'
+    echo "$test_result" \
+    | grep 'all files' \
+    | awk -F'|' '{gsub(/ /, "", $2); print $2}'
 )
 
-echo "[debug] Calculated coverage_percent=$coverage_percent"
+echo "[debug] Coverage (lines) = $coverage_percent"
 
 if (( $(echo "$coverage_percent < $COVERAGE_MIN_PERCENT" | bc -l) )); then
     echo "${coverage_percent} is not enough coverage percent (min: $COVERAGE_MIN_PERCENT)" >&2

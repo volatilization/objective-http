@@ -2,58 +2,52 @@
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert');
+
 const {
     server,
-    endpoint: {
-        endpoint,
-        many: { endpoints, routeMapEndpoints },
-        chunk: { chunkEndpoint },
-    },
+    endpoint: { endpoint, endpoints },
     request: {
-        serverRequest,
-        chunk: { serverChunkRequest, serverJsonChunkRequest },
+        request,
+        buffer: { bufferRequest, jsonBufferRequest },
     },
     response: {
-        serverResponse,
-        chunk: {
-            serverChunkResponse,
-            serverJsonChunkResponse,
-            error: { serverErrorResponse, serverStatusMapErrorResponse },
+        response,
+        buffer: {
+            bufferResponse,
+            jsonBufferResponse,
+            plainBufferResponse,
+            errorBufferResponse,
         },
     },
 } = require('../../src/js/server');
 
-const testedServerChunkRequest = {
-    ...serverChunkRequest,
-    origin: serverRequest,
+const testedServerBufferRequest = { ...bufferRequest, origin: request };
+const testedServerJsonBufferRequest = {
+    ...jsonBufferRequest,
+    origin: testedServerBufferRequest,
 };
-const testedServerJsonChunkRequset = {
-    ...serverJsonChunkRequest,
-    origin: testedServerChunkRequest,
+const testedServerBufferResponse = { ...bufferResponse, origin: response };
+const testedServerJsonBufferResponse = {
+    ...jsonBufferResponse,
+    origin: testedServerBufferResponse,
 };
-const testedServerChunkResponse = {
-    ...serverChunkResponse,
-    origin: serverResponse,
-};
-const testedServerJsonChunkResponse = {
-    ...serverJsonChunkResponse,
-    origin: testedServerChunkResponse,
+const testedServerPlainBufferResponse = {
+    ...plainBufferResponse,
+    origin: testedServerBufferResponse,
 };
 const testedServerErrorResponse = {
-    ...serverStatusMapErrorResponse,
-    origin: { ...serverErrorResponse, origin: testedServerChunkResponse },
-    statusMap: {
-        get(error) {
-            if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
-                return 501;
-            }
+    ...errorBufferResponse,
+    origin: testedServerBufferResponse,
+    errorMap: (error) => {
+        if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
+            return 501;
+        }
 
-            if (error.cause?.code === 'INVALID_REQUEST') {
-                return 400;
-            }
+        if (error.cause?.code === 'INVALID_REQUEST') {
+            return 400;
+        }
 
-            return 500;
-        },
+        return 500;
     },
 };
 
@@ -111,30 +105,28 @@ const jsonEndpoints = [
     },
 ];
 const testedEndpoints = {
-    ...routeMapEndpoints,
-
-    origin: { ...endpoints, origin: endpoint },
-
-    request: serverRequest,
-    response: serverResponse,
-    collection: []
+    ...endpoints,
+    origin: endpoint,
+    request: request,
+    response: response,
+    all: []
         .concat(
-            chunkEndpoints.map((endpoint) => {
+            chunkEndpoints.map((en) => {
                 return {
-                    ...chunkEndpoint,
-                    request: testedServerChunkRequest,
-                    response: testedServerChunkResponse,
-                    implementation: endpoint,
+                    ...endpoint,
+                    request: testedServerBufferRequest,
+                    response: testedServerPlainBufferResponse,
+                    implementation: en,
                 };
             }),
         )
         .concat(
-            jsonEndpoints.map((endpoint) => {
+            jsonEndpoints.map((en) => {
                 return {
-                    ...chunkEndpoint,
-                    request: testedServerJsonChunkRequset,
-                    response: testedServerJsonChunkResponse,
-                    implementation: endpoint,
+                    ...endpoint,
+                    request: testedServerJsonBufferRequest,
+                    response: testedServerJsonBufferResponse,
+                    implementation: en,
                 };
             }),
         ),
@@ -150,33 +142,39 @@ const testedServer = {
 
 const {
     request: {
-        clientRequest,
-        chunk: { clientChunkRequest, clientJsonChunkRequest },
+        request: clientRequest,
+        buffer: {
+            bufferRequest: clientBufferRequest,
+            jsonBufferRequest: clientJsonBufferRequest,
+        },
     },
     response: {
-        clientResponse,
-        chunk: { clientChunkResponse, clientJsonChunkResponse },
+        response: clientResponse,
+        buffer: {
+            bufferResponse: clientBufferResponse,
+            jsonBufferResponse: clientJsonBufferResponse,
+        },
     },
 } = require('../../src/js/client');
 
-const testedClientChunkResponse = {
-    ...clientChunkResponse,
+const testedClientBufferResponse = {
+    ...clientBufferResponse,
     origin: clientResponse,
 };
-const testedClientChunkRequest = {
-    ...clientChunkRequest,
+const testedClientBufferRequest = {
+    ...clientBufferRequest,
     origin: clientRequest,
-    response: testedClientChunkResponse,
+    response: testedClientBufferResponse,
     http: require('node:http'),
 };
-const testedClientJsonChunkResponse = {
-    ...clientJsonChunkResponse,
-    origin: testedClientChunkResponse,
+const testedClientJsonBufferResponse = {
+    ...clientJsonBufferResponse,
+    origin: testedClientBufferResponse,
 };
-const testedClientJsonChunkRequest = {
-    ...clientJsonChunkRequest,
-    origin: testedClientChunkRequest,
-    response: testedClientJsonChunkResponse,
+const testedClientJsonBufferRequest = {
+    ...clientJsonBufferRequest,
+    origin: testedClientBufferRequest,
+    response: testedClientJsonBufferResponse,
     http: require('node:http'),
 };
 
@@ -192,7 +190,7 @@ describe('client', async () => {
     await it('should be started', async () => {
         try {
             await {
-                ...testedClientChunkRequest,
+                ...testedClientBufferRequest,
                 url: 'http://localhost:8091',
             }.send();
         } catch (e) {
@@ -202,7 +200,7 @@ describe('client', async () => {
 
     await it('should return 500', async () => {
         const response = await {
-            ...testedClientChunkRequest,
+            ...testedClientBufferRequest,
             url: 'http://localhost:8090/error',
         }.send();
 
@@ -211,7 +209,7 @@ describe('client', async () => {
 
     await it('should return 501', async () => {
         const response = await {
-            ...testedClientChunkRequest,
+            ...testedClientBufferRequest,
             url: 'http://localhost:8090/not_a_test',
         }.send();
 
@@ -221,7 +219,7 @@ describe('client', async () => {
 
     await it('should return 200 and query as body', async () => {
         const response = await {
-            ...testedClientJsonChunkRequest,
+            ...testedClientJsonBufferRequest,
             url: 'http://localhost:8090/json/test?x=x0',
         }.send();
 
@@ -232,7 +230,7 @@ describe('client', async () => {
 
     await it('should return 201 and sended body', async () => {
         const response = await {
-            ...testedClientJsonChunkRequest,
+            ...testedClientJsonBufferRequest,
             url: 'http://localhost:8090/json/test',
             options: {
                 method: 'POST',

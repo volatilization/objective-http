@@ -4,11 +4,11 @@ module.exports = {
     },
 
     getQuery() {
-        return this.query;
+        return new URL(`http://localhost${this.getStream().url}`).searchParams;
     },
 
     getHeaders() {
-        return this.headers;
+        return new Headers(this.getStream().headers);
     },
 
     getRoute() {
@@ -18,34 +18,12 @@ module.exports = {
         };
     },
 
-    recive() {
-        return new Promise((resolve, reject) => {
-            try {
-                this.getStream().on('error', (e) => {
-                    reject(
-                        new Error('Server request error', {
-                            cause: { error: e, code: 'REQUEST_ERROR' },
-                        }),
-                    );
-                });
+    getBody() {
+        return this.getStream();
+    },
 
-                this.getStream().on('end', () => {
-                    resolve({
-                        ...this,
-                        query: new URL(
-                            `http://localhost${this.getStream().url}`,
-                        ).searchParams,
-                        headers: new Headers(this.getStream().headers),
-                    });
-                });
-            } catch (e) {
-                reject(
-                    new Error('Server request error', {
-                        cause: { error: e, code: 'REQUEST_ERROR' },
-                    }),
-                );
-            }
-        });
+    recive() {
+        return this;
     },
 
     getOrigin(proxy = this) {
@@ -53,8 +31,6 @@ module.exports = {
             ...this.origin?.getOrigin(proxy),
             ...(this.origin ?? this),
             stream: proxy.stream,
-            query: proxy.query,
-            headers: proxy.headers,
         };
     },
 };

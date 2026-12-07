@@ -1,10 +1,10 @@
 const response = require('./response');
-const { chunkResponse, jsonChunkResponse } = require('./chunk');
+const { bufferResponse, jsonBufferResponse } = require('./buffer');
 
 module.exports = {
     response,
-    chunk: {
-        chunkResponse: { ...response, ...chunkResponse },
-        jsonChunkResponse: { ...response, ...jsonChunkResponse },
+    buffer: {
+        bufferResponse: { ...response, ...bufferResponse },
+        jsonBufferResponse: { ...response, ...jsonBufferResponse },
     },
 };
