@@ -1,18 +1,17 @@
 const response = require('./response');
 const {
-    chunkResponse,
-    jsonChunkResponse,
-    error: { errorResponse, statusMapErrorResponse },
-} = require('./chunk');
+    bufferResponse,
+    jsonBufferResponse,
+    plainBufferResponse,
+    errorBufferResponse,
+} = require('./buffer');
 
 module.exports = {
     response,
-    chunk: {
-        chunkResponse: { ...response, ...chunkResponse },
-        jsonChunkResponse: { ...response, ...jsonChunkResponse },
-        error: {
-            errorResponse: { ...response, ...errorResponse },
-            statusMapErrorResponse: { ...response, ...statusMapErrorResponse },
-        },
+    buffer: {
+        bufferResponse: { ...response, ...bufferResponse },
+        jsonBufferResponse: { ...response, ...jsonBufferResponse },
+        plainBufferResponse: { ...response, ...plainBufferResponse },
+        errorBufferResponse: { ...response, ...errorBufferResponse },
     },
 };

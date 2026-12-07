@@ -2,53 +2,53 @@
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert');
+const { Readable } = require('node:stream');
 
 const {
     server,
-    endpoint: {
-        endpoint,
-        many: { endpoints, routeMapEndpoints },
-        chunk: { chunkEndpoint },
-    },
+    endpoint: { endpoint, endpoints },
     request: {
-        serverRequest,
-        chunk: { serverChunkRequest, serverJsonChunkRequest },
+        request,
+        buffer: { bufferRequest, jsonBufferRequest },
     },
     response: {
-        serverResponse,
-        chunk: {
-            serverChunkResponse,
-            serverJsonChunkResponse,
-            error: { serverErrorResponse, serverStatusMapErrorResponse },
+        response,
+        buffer: {
+            bufferResponse,
+            jsonBufferResponse,
+            plainBufferResponse,
+            errorBufferResponse,
         },
     },
 } = require('../../src/js/server');
 
-const testedChunkRequest = { ...serverChunkRequest, origin: serverRequest };
-const testedJsonChunkRequset = {
-    ...serverJsonChunkRequest,
-    origin: testedChunkRequest,
+const testedBufferRequest = { ...bufferRequest, origin: request };
+const testedJsonBufferRequest = {
+    ...jsonBufferRequest,
+    origin: testedBufferRequest,
 };
-const testedChunkResponse = { ...serverChunkResponse, origin: serverResponse };
-const testedJsonChunkResponse = {
-    ...serverJsonChunkResponse,
-    origin: testedChunkResponse,
+const testedBufferResponse = { ...bufferResponse, origin: response };
+const testedJsonBufferResponse = {
+    ...jsonBufferResponse,
+    origin: testedBufferResponse,
+};
+const testedPlainBufferResponse = {
+    ...plainBufferResponse,
+    origin: testedBufferResponse,
 };
 const testedErrorResponse = {
-    ...serverStatusMapErrorResponse,
-    origin: { ...serverErrorResponse, origin: testedChunkResponse },
-    statusMap: {
-        get(error) {
-            if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
-                return 501;
-            }
+    ...errorBufferResponse,
+    origin: testedBufferResponse,
+    errorMap: (error) => {
+        if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
+            return 501;
+        }
 
-            if (error.cause?.code === 'INVALID_REQUEST') {
-                return 400;
-            }
+        if (error.cause?.code === 'INVALID_REQUEST') {
+            return 400;
+        }
 
-            return 500;
-        },
+        return 500;
     },
 };
 
@@ -122,31 +122,102 @@ const jsonEndpoints = [
     },
 ];
 
+const pathEndpoints = [
+    {
+        route: {
+            method: 'GET',
+            path: '/users/me',
+        },
+
+        handle() {
+            return {
+                status: 200,
+                body: 'me',
+            };
+        },
+    },
+    {
+        route: {
+            method: 'GET',
+            path: '/users/:id',
+        },
+
+        handle({ pathParams }) {
+            return {
+                status: 200,
+                body: `user ${pathParams.id}`,
+            };
+        },
+    },
+];
+
+const streamEndpoints = [
+    {
+        route: {
+            method: 'POST',
+            path: '/users/:id/posts/:postId',
+        },
+
+        async handle({ pathParams, body }) {
+            let size = 0;
+
+            for await (const chunk of body) {
+                size += chunk.length;
+            }
+
+            return {
+                status: 200,
+                body: Readable.from([
+                    `user ${pathParams.id} post ${pathParams.postId} size ${size}`,
+                ]),
+            };
+        },
+    },
+];
+
 const testedEndpoints = {
-    ...routeMapEndpoints,
-
-    origin: { ...endpoints, origin: endpoint },
-
-    request: serverRequest,
-    response: serverResponse,
-    collection: []
+    ...endpoints,
+    origin: endpoint,
+    request: request,
+    response: response,
+    all: []
         .concat(
-            chunkEndpoints.map((endpoint) => {
+            chunkEndpoints.map((en) => {
                 return {
-                    ...chunkEndpoint,
-                    request: testedChunkRequest,
-                    response: testedChunkResponse,
-                    implementation: endpoint,
+                    ...endpoint,
+                    request: testedBufferRequest,
+                    response: testedPlainBufferResponse,
+                    implementation: en,
                 };
             }),
         )
         .concat(
-            jsonEndpoints.map((endpoint) => {
+            jsonEndpoints.map((en) => {
                 return {
-                    ...chunkEndpoint,
-                    request: testedJsonChunkRequset,
-                    response: testedJsonChunkResponse,
-                    implementation: endpoint,
+                    ...endpoint,
+                    request: testedJsonBufferRequest,
+                    response: testedJsonBufferResponse,
+                    implementation: en,
+                };
+            }),
+        )
+        .concat(
+            pathEndpoints.map((en) => {
+                return {
+                    ...endpoint,
+                    request: testedBufferRequest,
+                    response: testedPlainBufferResponse,
+                    implementation: en,
+                };
+            }),
+        )
+        .concat(
+            streamEndpoints.map((en) => {
+                return {
+                    ...endpoint,
+                    request: request,
+                    response: response,
+                    implementation: en,
                 };
             }),
         ),
@@ -179,12 +250,14 @@ describe('server', async () => {
         const response = await fetch('http://localhost:8080/not/a/test');
 
         assert.strictEqual(response.status, 501);
+        console.log(response.headers);
     });
 
     await it('should return 500', async () => {
         const response = await fetch('http://localhost:8080/error');
 
         assert.strictEqual(response.status, 500);
+        console.log(response.headers);
     });
 
     await it('should return 200 and query in body', async () => {
@@ -205,6 +278,7 @@ describe('server', async () => {
         );
 
         assert.strictEqual(response.status, 400);
+        console.log(response.headers);
     });
 
     await it('should return 201 and test body', async () => {
@@ -217,5 +291,43 @@ describe('server', async () => {
 
         assert.strictEqual(response.status, 201);
         assert.strictEqual(body, JSON.stringify(testBody));
+    });
+
+    await it('should match static route over dynamic', async () => {
+        const response = await fetch('http://localhost:8080/users/me');
+        const body = await (await response.blob()).text();
+
+        assert.strictEqual(response.status, 200);
+        assert.strictEqual(body, 'me');
+    });
+
+    await it('should match path parameter', async () => {
+        const response = await fetch('http://localhost:8080/users/123');
+        const body = await (await response.blob()).text();
+
+        assert.strictEqual(response.status, 200);
+        assert.strictEqual(body, 'user 123');
+    });
+
+    await it('should decode path parameter', async () => {
+        const response = await fetch('http://localhost:8080/users/john%20doe');
+        const body = await (await response.blob()).text();
+
+        assert.strictEqual(response.status, 200);
+        assert.strictEqual(body, 'user john doe');
+    });
+
+    await it('should match multiple path params and stream body', async () => {
+        const response = await fetch(
+            'http://localhost:8080/users/123/posts/456',
+            {
+                method: 'POST',
+                body: 'hello world',
+            },
+        );
+        const body = await (await response.blob()).text();
+
+        assert.strictEqual(response.status, 200);
+        assert.strictEqual(body, 'user 123 post 456 size 11');
     });
 });

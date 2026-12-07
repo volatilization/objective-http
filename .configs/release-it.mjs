@@ -1,20 +1,13 @@
 import fs from 'node:fs';
-import dotenv from '@dotenvx/dotenvx';
-dotenv.config({
-    path: [
-        fs.existsSync('.env') ? '.env' : null,
-        fs.existsSync('.common.env') ? '.common.env' : null,
-    ].filter((file) => file),
-});
+
+for (const file of ['.env', '.common.env']) {
+    if (fs.existsSync(file)) {
+        process.loadEnvFile(file);
+    }
+}
 
 export default {
     $schema: 'https://unpkg.com/release-it@21/schema/release-it.json',
-    plugins: {
-        '@release-it/bumper': {
-            in: 'package.json',
-            out: ['package.json', 'package-lock.json'],
-        },
-    },
     git: {
         requireBranch: ['release/v*'],
         commitMessage: 'release v${version}',
@@ -29,15 +22,8 @@ export default {
     npm: {
         publish: true,
         skipChecks: true,
-        publishPath: './dist',
     },
     hooks: {
-        'before:init': [
-            'npm run build:cleanup',
-            'npm run lint',
-            'npm run test:coverage',
-        ],
-        'before:npm:release': ['npm run build'],
-        'after:npm:release': ['npm run build:cleanup'],
+        'before:init': ['npm run lint', 'npm run test:coverage'],
     },
 };

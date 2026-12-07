@@ -2,13 +2,21 @@
 
 The `server` object represents a `node:http` server built from proxy objects.
 
-- `endpoint` — an `endpoints` object containing all endpoints of your application
+- `endpoint` — an `endpoints` object holding all endpoints of your application
 - `options` — `node:http` options passed to `server.listen()` when the server starts
-- `errorResponse` — object used for error handling; it can be extended. The default behavior responds with status 500
+- `errorResponse` — object used for error handling (maps errors to statuses)
 - `http` — the `node:http` module
 
-An endpoint is defined by `request` and `response` types (usually of the same kind)
-and an `implementation` with a `route` and a `handle` method.
+## Streaming vs buffered
+
+Every `request`/`response` comes in two flavors:
+
+- **streaming** (the base `request`/`response`) — the body is a `node:stream.Readable`,
+  nothing is buffered;
+- **buffer** — the body is collected into a `Buffer`, optionally parsed as JSON.
+
+An endpoint is `{ ...endpoint, request, response, implementation }`, where the
+`implementation` has a `route` (`{ method, path }`) and a `handle` method.
 
 ## `myServer` example
 
@@ -17,21 +25,18 @@ const http = require('node:http');
 
 const {
     server,
-    endpoint: {
-        endpoint,
-        many: { endpoints, routeMapEndpoints },
-        chunk: { chunkEndpoint },
-    },
+    endpoint: { endpoint, endpoints },
     request: {
-        serverRequest,
-        chunk: { serverChunkRequest, serverJsonChunkRequest },
+        request,
+        buffer: { bufferRequest, jsonBufferRequest },
     },
     response: {
-        serverResponse,
-        chunk: {
-            serverChunkResponse,
-            serverJsonChunkResponse,
-            error: { serverErrorResponse, serverStatusMapErrorResponse },
+        response,
+        buffer: {
+            bufferResponse,
+            jsonBufferResponse,
+            plainBufferResponse,
+            errorBufferResponse,
         },
     },
 } = require('objective-http').server;
@@ -51,35 +56,41 @@ await myServer.stop();
 ## `myEndpoints` example
 
 ```javascript
+const myBufferRequest = { ...bufferRequest, origin: request };
+const myJsonRequest = {
+    ...jsonBufferRequest,
+    origin: myBufferRequest,
+};
+const myBufferResponse = { ...bufferResponse, origin: response };
+const myPlainResponse = { ...plainBufferResponse, origin: myBufferResponse };
+const myJsonResponse = { ...jsonBufferResponse, origin: myBufferResponse };
+
 const myEndpoints = {
-    ...routeMapEndpoints,
-    origin: { ...endpoints, origin: endpoint },
-    request: serverRequest,
-    response: serverResponse,
-    collection: [
+    ...endpoints,
+    origin: endpoint,
+    request: request,
+    response: response,
+    all: [
         {
-            ...chunkEndpoint,
-            request: { ...serverChunkRequest, origin: serverRequest },
-            response: { ...serverChunkResponse, origin: serverResponse },
+            ...endpoint,
+            request: myBufferRequest,
+            response: myPlainResponse,
             implementation: myChunkEndpoint,
         },
         {
-            ...chunkEndpoint,
-            request: {
-                ...serverJsonChunkRequest,
-                origin: { ...serverChunkRequest, origin: serverRequest },
-            },
-            response: {
-                ...serverJsonChunkResponse,
-                origin: { ...serverChunkResponse, origin: serverResponse },
-            },
+            ...endpoint,
+            request: myJsonRequest,
+            response: myJsonResponse,
             implementation: myJsonEndpoint,
         },
     ],
-}.init();
+};
 ```
 
 ## `myEndpoint` example
+
+The `handle` method receives `{ headers, query, pathParams, body }`. For a buffered
+request `body` is a `Buffer`, for a streaming request it is a `Readable`.
 
 ```javascript
 const myChunkEndpoint = {
@@ -89,49 +100,84 @@ const myChunkEndpoint = {
     },
 
     async handle({ query, headers, body }) {
-        try {
-            const processResult = await someProcess();
+        const processResult = await someProcess();
 
-            return {
-                status: 200,
-                body: processResult.toString(),
-            };
-        } catch (e) {
-            return {
-                status: 404,
-                body: 'process did not find anything',
-            };
-        }
+        return {
+            status: 200,
+            body: processResult.toString(),
+        };
     },
 };
 ```
 
-It should be wrapped by `chunkEndpoint` with `serverChunkResponse` and `serverChunkRequest`.
+## Path parameters
 
-## `myErrorResponse` example
+Routes support `:name` segments and a `**` wildcard. Matched values are passed as
+`pathParams`:
 
 ```javascript
-const myErrorResponse = {
-    ...serverStatusMapErrorResponse,
-    origin: {
-        ...serverErrorResponse,
-        origin: { ...serverChunkResponse, origin: serverResponse },
+const myUserEndpoint = {
+    route: {
+        method: 'GET',
+        path: '/users/:id/posts/:postId',
     },
-    statusMap: {
-        get(error) {
-            if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
-                return 501;
+
+    async handle({ pathParams }) {
+        return {
+            status: 200,
+            body: `user ${pathParams.id} post ${pathParams.postId}`,
+        };
+    },
+};
+```
+
+## Streaming endpoint
+
+The base `request`/`response` are streaming: the body is never buffered, it is read
+and written as a `Readable`.
+
+```javascript
+const myStreamEndpoint = {
+    ...endpoint,
+    request: request,
+    response: response,
+    implementation: {
+        route: { method: 'POST', path: '/stream' },
+        async handle({ body }) {
+            let size = 0;
+            for await (const chunk of body) {
+                size += chunk.length;
             }
 
-            if (error.cause?.code === 'INVALID_REQUEST') {
-                return 400;
-            }
-
-            return 500;
+            const { Readable } = require('node:stream');
+            return {
+                status: 200,
+                body: Readable.from([`received ${size} bytes`]),
+            };
         },
     },
 };
 ```
 
-The server sends any error thrown during request handling
-(including unmatched routes) through `errorResponse`.
+## `myErrorResponse` example
+
+```javascript
+const myErrorResponse = {
+    ...errorBufferResponse,
+    origin: { ...bufferResponse, origin: response },
+    errorMap: (error) => {
+        if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
+            return 501;
+        }
+
+        if (error.cause?.code === 'INVALID_REQUEST') {
+            return 400;
+        }
+
+        return 500;
+    },
+};
+```
+
+The server sends any error thrown during request handling (including unmatched
+routes) through `errorResponse`.

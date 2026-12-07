@@ -1,10 +1,10 @@
 const request = require('./request');
-const { chunkRequest, jsonChunkRequest } = require('./chunk');
+const { bufferRequest, jsonBufferRequest } = require('./buffer');
 
 module.exports = {
     request,
-    chunk: {
-        chunkRequest: { ...request, ...chunkRequest },
-        jsonChunkRequest: { ...request, ...jsonChunkRequest },
+    buffer: {
+        bufferRequest: { ...request, ...bufferRequest },
+        jsonBufferRequest: { ...request, ...jsonBufferRequest },
     },
 };

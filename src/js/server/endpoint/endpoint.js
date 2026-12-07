@@ -8,7 +8,29 @@ module.exports = {
     },
 
     getRoute() {
-        return this.route;
+        if (this.implementation.route !== undefined) {
+            return this.implementation.route;
+        }
+
+        return this.implementation.getRoute();
+    },
+
+    async handle() {
+        const recivedRequest = await this.getRequest().recive();
+
+        const handleResult = await this.implementation.handle({
+            headers: recivedRequest.getHeaders(),
+            query: recivedRequest.getQuery(),
+            pathParams: recivedRequest.pathParams,
+            body: recivedRequest.getBody(),
+        });
+
+        ({
+            ...this.getResponse(),
+            ...handleResult,
+        }).send();
+
+        return this;
     },
 
     getOrigin(proxy = this) {
@@ -17,7 +39,7 @@ module.exports = {
             ...(this.origin ?? this),
             request: proxy.request,
             response: proxy.response,
-            route: proxy.route,
+            implementation: proxy.implementation,
         };
     },
 };

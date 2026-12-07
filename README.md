@@ -5,7 +5,8 @@ Proxy objects for creating an HTTP server.
 ## Features
 
 - Build an HTTP server from plain objects (`server`, `endpoint`, `request`, `response`)
-- Compose endpoints with their own request and response types
+- Streaming and buffered request/response types, composed without classes
+- Path parameters (`:name`)
 - Extendable error responses with status mapping
 - Small client wrapper around `node:http`
 
@@ -16,4 +17,4 @@ Proxy objects for creating an HTTP server.
 
 ## License
 
-[LGPL-3.0-only](LICENSE)
+[ISC](LICENSE)

@@ -11,14 +11,21 @@ module.exports = {
         return this.headers;
     },
 
-    send() {
-        try {
-            this.getStream().writeHead(this.getStatus(), this.getHeaders());
+    getBody() {
+        return this.body;
+    },
 
-            return this;
-        } finally {
-            this.getStream().end();
+    send() {
+        const stream = this.getStream();
+        stream.writeHead(this.getStatus(), this.getHeaders());
+
+        if (this.getBody()) {
+            this.getBody().pipe(stream);
+        } else {
+            stream.end();
         }
+
+        return this;
     },
 
     getOrigin(proxy = this) {
@@ -28,6 +35,7 @@ module.exports = {
             stream: proxy.stream,
             status: proxy.status,
             headers: proxy.headers,
+            body: proxy.body,
         };
     },
 };
