@@ -1,7 +1,4 @@
-const request = require('./request');
-const response = require('./response');
-
 module.exports = {
-    request,
-    response,
+    request: require('./request'),
+    response: require('./response'),
 };

@@ -1,5 +1,3 @@
-const jsonBufferResponse = require('./jsonBufferResponse');
-
 module.exports = {
-    jsonBufferResponse,
+    jsonBufferResponse: require('./jsonBufferResponse'),
 };
