@@ -21,6 +21,7 @@
     "main": "src/js/index.js",
     "exports": {
         ".": "./src/js/index.js",
+        "./bun": "./src/bun/index.js",
         "./package.json": "./package.json"
     },
     "files": [
@@ -31,6 +32,9 @@
         "prettier": "prettier --check . --config .configs/prettier.mjs",
         "test": "node --test --experimental-test-coverage --test-reporter=spec",
         "test:coverage": "./.scripts/coverage.sh",
+        "benchmark:server": "node benchmark/server.js",
+        "benchmark:server:bun": "bun benchmark/server.bun.js",
+        "benchmark:load": "node benchmark/load.js",
         "release": "release-it --config .configs/release-it.mjs --no-npm.publish --no-github",
         "release:no-increment": "release-it --ci --config .configs/release-it.mjs --no-increment --no-git"
     },
@@ -41,6 +45,7 @@
         "@eslint/js": "^10.0.1",
         "@eslint/json": "^2.1.0",
         "@eslint/markdown": "^8.0.3",
+        "autocannon": "^9.0.0",
         "eslint": "^10.11.0",
         "eslint-config-prettier": "^10.1.8",
         "eslint-plugin-prettier": "^5.5.6",
