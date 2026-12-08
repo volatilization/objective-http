@@ -10,7 +10,7 @@ export default defineConfig([
     globalIgnores(['.scratches/']),
     globalIgnores(['.configs/']),
     globalIgnores(['.agents/']),
-    { files: ['**/*.js'], languageOptions: { sourceType: 'commonjs' } },
+    { files: ['**/*.js'], languageOptions: { sourceType: 'module' } },
     {
         files: ['**/*.{js,mjs,cjs}'],
         languageOptions: { globals: globals.node },

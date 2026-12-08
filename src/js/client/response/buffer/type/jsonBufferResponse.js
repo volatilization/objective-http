@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getHeaders() {
         return Object.fromEntries(this.getOrigin().getHeaders());
     },

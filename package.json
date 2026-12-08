@@ -18,34 +18,38 @@
         "url": "https://github.com/volatilization/objective-http"
     },
     "license": "ISC",
+    "type": "module",
     "main": "src/js/index.js",
     "exports": {
         ".": "./src/js/index.js",
+        "./bun": "./src/js/bun/index.js",
         "./package.json": "./package.json"
     },
     "files": [
         "src"
     ],
     "scripts": {
-        "lint": "eslint  --config .configs/eslint.mjs",
-        "prettier": "prettier --check . --config .configs/prettier.mjs",
-        "test": "node --test --experimental-test-coverage --test-reporter=spec",
+        "lint": "bun lint --no-script --config .configs/eslint.mjs",
+        "prettier": "bun fmt --no-script --check --config .configs/prettier.mjs",
+        "test": "bun test ./test/unit ./test/e2e",
         "test:coverage": "./.scripts/coverage.sh",
-        "release": "release-it --config .configs/release-it.mjs --no-npm.publish --no-github",
-        "release:no-increment": "release-it --ci --config .configs/release-it.mjs --no-increment --no-git"
+        "bench:node": "node test/benchmark/run.js --target node",
+        "bench:bun": "bun test/benchmark/run.js --target bun",
+        "release": "bunx release-it --config .configs/release-it.mjs --no-npm.publish --no-github",
+        "release:no-increment": "bunx release-it --ci --config .configs/release-it.mjs --no-increment --no-git"
     },
     "publishConfig": {
         "access": "public"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@eslint/json": "^2.1.0",
-        "@eslint/markdown": "^8.0.3",
-        "eslint": "^10.11.0",
-        "eslint-config-prettier": "^10.1.8",
-        "eslint-plugin-prettier": "^5.5.6",
-        "globals": "^17.12.0",
-        "prettier": "^3.9.9",
-        "release-it": "^21.1.0"
+        "@eslint/json": "^2.1.2",
+        "@eslint/markdown": "^9.0.0",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-prettier": "^5.5.7",
+        "globals": "^17.15.0",
+        "prettier": "^3.10.3",
+        "release-it": "^21.3.0"
     }
 }

@@ -40,3 +40,6 @@ scratch.js
 
 #build output
 dist/
+
+# benchmark results
+test/benchmark/results/

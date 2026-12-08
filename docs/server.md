@@ -21,10 +21,10 @@ An endpoint is `{ ...endpoint, request, response, implementation }`, where the
 ## `myServer` example
 
 ```javascript
-const http = require('node:http');
+import http from 'node:http';
+import { server } from 'objective-http';
 
 const {
-    server,
     endpoint: { endpoint, endpoints },
     request: {
         request,
@@ -39,7 +39,7 @@ const {
             errorBufferResponse,
         },
     },
-} = require('objective-http').server;
+} = server;
 
 const myServer = {
     ...server,
@@ -137,6 +137,8 @@ The base `request`/`response` are streaming: the body is never buffered, it is r
 and written as a `Readable`.
 
 ```javascript
+import { Readable } from 'node:stream';
+
 const myStreamEndpoint = {
     ...endpoint,
     request: request,
@@ -149,7 +151,6 @@ const myStreamEndpoint = {
                 size += chunk.length;
             }
 
-            const { Readable } = require('node:stream');
             return {
                 status: 200,
                 body: Readable.from([`received ${size} bytes`]),

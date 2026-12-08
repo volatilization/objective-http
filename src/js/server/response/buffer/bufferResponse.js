@@ -1,6 +1,6 @@
-const { Readable } = require('node:stream');
+import { Readable } from 'node:stream';
 
-module.exports = {
+export default {
     getHeaders() {
         return {
             ...this.getOrigin({ ...this, body: this.getBody() }).getHeaders(),

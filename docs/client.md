@@ -1,16 +1,16 @@
 # Client
 
-Simple wrapper for `node:http` requests.
-`options` are passed into `http.request(options, ...)`.
+Small client wrapper around `fetch`. `options` are passed into
+`fetch(url, options)`.
 
-The base `request`/`response` are streaming: a request body can be a `Readable`,
-and a response body is exposed as a `Readable` without buffering. The `buffer`
-variants buffer the body (and parse JSON).
+The base `request`/`response` are streaming: a request body can be any `fetch`
+body type, and a response body is exposed as a `ReadableStream` without
+buffering. The `buffer` variants buffer the body (and parse JSON).
 
 ## Example
 
 ```javascript
-const http = require('node:http');
+import { client } from 'objective-http';
 
 const {
     request: {
@@ -21,7 +21,7 @@ const {
         response,
         buffer: { bufferResponse, jsonBufferResponse },
     },
-} = require('objective-http').client;
+} = client;
 
 const myBufferResponse = { ...bufferResponse, origin: response };
 const myJsonResponse = { ...jsonBufferResponse, origin: myBufferResponse };
@@ -30,14 +30,12 @@ const myBufferRequest = {
     ...bufferRequest,
     origin: request,
     response: myBufferResponse,
-    http,
 };
 
 const myJsonRequest = {
     ...jsonBufferRequest,
     origin: myBufferRequest,
     response: myJsonResponse,
-    http,
 };
 
 // GET

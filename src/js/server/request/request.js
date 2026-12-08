@@ -1,10 +1,20 @@
-module.exports = {
+export default {
     getStream() {
         return this.stream;
     },
 
+    getUrl() {
+        if (this.url) {
+            return this.url;
+        }
+
+        this.url = new URL(`http://localhost${this.getStream().url}`);
+
+        return this.url;
+    },
+
     getQuery() {
-        return new URL(`http://localhost${this.getStream().url}`).searchParams;
+        return this.getUrl().searchParams;
     },
 
     getHeaders() {
@@ -14,7 +24,7 @@ module.exports = {
     getRoute() {
         return {
             method: this.getStream().method,
-            path: new URL(`http://localhost${this.getStream().url}`).pathname,
+            path: this.getUrl().pathname,
         };
     },
 
@@ -26,11 +36,7 @@ module.exports = {
         return this;
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            stream: proxy.stream,
-        };
+    getStateFields() {
+        return ['stream'];
     },
 };
