@@ -7,17 +7,17 @@ const { EventEmitter } = require('node:events');
 const serverBufferRequest = require('../../../../../src/js/server/request/buffer/bufferRequest');
 
 describe('server buffer request', () => {
-    it('recive rejects on stream error', async () => {
+    it('receive rejects on stream error', async () => {
         const stream = new EventEmitter();
         const req = { ...serverBufferRequest, getStream: () => stream };
 
-        const promise = req.recive();
+        const promise = req.receive();
         stream.emit('error', new Error('boom'));
 
         await assert.rejects(promise, (e) => e.cause?.code === 'REQUEST_ERROR');
     });
 
-    it('recive rejects when getStream throws', async () => {
+    it('receive rejects when getStream throws', async () => {
         const req = {
             ...serverBufferRequest,
             getStream: () => {
@@ -26,7 +26,7 @@ describe('server buffer request', () => {
         };
 
         await assert.rejects(
-            req.recive(),
+            req.receive(),
             (e) => e.cause?.code === 'REQUEST_ERROR',
         );
     });

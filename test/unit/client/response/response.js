@@ -14,13 +14,13 @@ describe('client response', () => {
         assert.strictEqual(res.getBody(), stream);
     });
 
-    it('recive resolves without buffering', async () => {
+    it('receive resolves without buffering', async () => {
         const stream = { statusCode: 200, headers: { x: 'y' } };
         const res = { ...clientResponse, stream };
 
-        const recived = await res.recive();
+        const received = await res.receive();
 
-        assert.strictEqual(recived.getStatus(), 200);
-        assert.deepEqual(Object.fromEntries(recived.getHeaders()), { x: 'y' });
+        assert.strictEqual(received.getStatus(), 200);
+        assert.deepEqual(Object.fromEntries(received.getHeaders()), { x: 'y' });
     });
 });

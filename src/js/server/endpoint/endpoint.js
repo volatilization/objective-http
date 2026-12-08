@@ -16,13 +16,13 @@ module.exports = {
     },
 
     async handle() {
-        const recivedRequest = await this.getRequest().recive();
+        const receivedRequest = await this.getRequest().receive();
 
         const handleResult = await this.implementation.handle({
-            headers: recivedRequest.getHeaders(),
-            query: recivedRequest.getQuery(),
-            pathParams: recivedRequest.pathParams,
-            body: recivedRequest.getBody(),
+            headers: receivedRequest.getHeaders(),
+            query: receivedRequest.getQuery(),
+            pathParams: receivedRequest.pathParams,
+            body: receivedRequest.getBody(),
         });
 
         ({

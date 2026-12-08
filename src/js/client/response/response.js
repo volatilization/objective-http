@@ -19,7 +19,7 @@ module.exports = {
         return 200 <= this.getStatus() && this.getStatus() < 300;
     },
 
-    recive() {
+    receive() {
         return Promise.resolve({
             ...this,
             status: this.getStream().statusCode,
