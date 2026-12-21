@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getStream() {
         return this.stream;
     },
@@ -28,14 +28,7 @@ module.exports = {
         return this;
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            stream: proxy.stream,
-            status: proxy.status,
-            headers: proxy.headers,
-            body: proxy.body,
-        };
+    getStateFields() {
+        return ['stream', 'status', 'headers', 'body'];
     },
 };

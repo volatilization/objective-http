@@ -1,44 +1,26 @@
-module.exports = {
+export default {
     getBody() {
         return this.body;
     },
 
-    receive() {
-        return new Promise((resolve, reject) => {
-            try {
-                this.getStream().on('error', (e) => {
-                    reject(
-                        new Error('Client response error', {
-                            cause: { error: e, code: 'RESPONSE_ERROR' },
-                        }),
-                    );
-                });
+    async receive() {
+        try {
+            const arrayBuffer = await this.getStream().arrayBuffer();
 
-                let chunks = [];
-                this.getStream().on('data', (chunk) => chunks.push(chunk));
-                this.getStream().on('end', () => {
-                    resolve({
-                        ...this,
-                        status: this.getStream().statusCode,
-                        headers: new Headers(this.getStream().headers),
-                        body: Buffer.concat(chunks),
-                    });
-                });
-            } catch (e) {
-                reject(
-                    new Error('Client reponse error', {
-                        cause: { error: e, code: 'RESPONSE_ERROR' },
-                    }),
-                );
-            }
-        });
+            return {
+                ...this,
+                status: this.getStream().status,
+                headers: this.getStream().headers,
+                body: Buffer.from(arrayBuffer),
+            };
+        } catch (e) {
+            throw new Error('Client response error', {
+                cause: { error: e, code: 'RESPONSE_ERROR' },
+            });
+        }
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            body: proxy.body,
-        };
+    getStateFields() {
+        return ['body'];
     },
 };

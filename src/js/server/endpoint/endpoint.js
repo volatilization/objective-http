@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getRequest() {
         return this.request;
     },
@@ -25,21 +25,26 @@ module.exports = {
             body: receivedRequest.getBody(),
         });
 
-        ({
-            ...this.getResponse(),
-            ...handleResult,
-        }).send();
+        const response = { ...this.getResponse() };
+
+        if (handleResult.status !== undefined) {
+            response.status = handleResult.status;
+        }
+
+        if (handleResult.headers !== undefined) {
+            response.headers = handleResult.headers;
+        }
+
+        if (handleResult.body !== undefined) {
+            response.body = handleResult.body;
+        }
+
+        response.send();
 
         return this;
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            request: proxy.request,
-            response: proxy.response,
-            implementation: proxy.implementation,
-        };
+    getStateFields() {
+        return ['request', 'response', 'implementation'];
     },
 };

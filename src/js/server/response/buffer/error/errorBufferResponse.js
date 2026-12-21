@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getError() {
         return this.error;
     },
@@ -15,12 +15,7 @@ module.exports = {
         return this.getError().message;
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            error: proxy.error,
-            errorMap: proxy.errorMap,
-        };
+    getStateFields() {
+        return ['error', 'errorMap'];
     },
 };

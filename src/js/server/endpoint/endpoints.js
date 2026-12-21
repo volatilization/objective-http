@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getAll() {
         return this.all;
     },
@@ -85,12 +85,8 @@ module.exports = {
         return this;
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            all: proxy.all,
-        };
+    getStateFields() {
+        return ['all'];
     },
 
     init() {

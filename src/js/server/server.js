@@ -1,4 +1,4 @@
-module.exports = Object.freeze({
+export default Object.freeze({
     getHttp() {
         return this.http;
     },
@@ -20,15 +20,17 @@ module.exports = Object.freeze({
             try {
                 const instance = this.getHttp().createServer(
                     async (requestStream, responseStream) => {
+                        const endpoint = this.getEndpoint();
+
                         try {
                             await {
-                                ...this.getEndpoint(),
+                                ...endpoint,
                                 request: {
-                                    ...this.getEndpoint().getRequest(),
+                                    ...endpoint.getRequest(),
                                     stream: requestStream,
                                 },
                                 response: {
-                                    ...this.getEndpoint().getResponse(),
+                                    ...endpoint.getResponse(),
                                     stream: responseStream,
                                 },
                             }.handle();
@@ -71,14 +73,7 @@ module.exports = Object.freeze({
         });
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            http: proxy.http,
-            endpoint: proxy.endpoint,
-            errorResponse: proxy.errorResponse,
-            options: proxy.options,
-        };
+    getStateFields() {
+        return ['http', 'endpoint', 'errorResponse', 'options'];
     },
 });

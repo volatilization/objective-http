@@ -24,6 +24,6 @@ export default {
         skipChecks: true,
     },
     hooks: {
-        'before:init': ['npm run lint', 'npm run test:coverage'],
+        'before:init': ['bun run lint', 'bun run test:coverage'],
     },
 };

@@ -1,6 +1,4 @@
-const { Readable } = require('node:stream');
-
-module.exports = {
+export default {
     getOptions() {
         const options = this.getOrigin().getOptions();
 
@@ -16,7 +14,7 @@ module.exports = {
     },
 
     getBody() {
-        return this.getBuffer() ? Readable.from(this.getBuffer()) : null;
+        return this.getBuffer();
     },
 
     getBuffer() {

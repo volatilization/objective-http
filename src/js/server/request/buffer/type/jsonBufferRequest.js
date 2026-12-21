@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getQuery() {
         return Object.fromEntries(this.getOrigin().getQuery());
     },

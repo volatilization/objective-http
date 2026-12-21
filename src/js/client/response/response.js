@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getStream() {
         return this.stream;
     },
@@ -12,7 +12,7 @@ module.exports = {
     },
 
     getBody() {
-        return this.getStream();
+        return this.getStream().body;
     },
 
     ok() {
@@ -20,20 +20,14 @@ module.exports = {
     },
 
     receive() {
-        return Promise.resolve({
+        return {
             ...this,
-            status: this.getStream().statusCode,
-            headers: new Headers(this.getStream().headers),
-        });
+            status: this.getStream().status,
+            headers: this.getStream().headers,
+        };
     },
 
-    getOrigin(proxy = this) {
-        return {
-            ...this.origin?.getOrigin(proxy),
-            ...(this.origin ?? this),
-            stream: proxy.stream,
-            status: proxy.status,
-            headers: proxy.headers,
-        };
+    getStateFields() {
+        return ['stream', 'status', 'headers'];
     },
 };

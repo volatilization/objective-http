@@ -10,7 +10,7 @@ echo "[debug] COVERAGE_MIN_PERCENT=${COVERAGE_MIN_PERCENT:-unset}"
 
 # Capture test result even if tests fail
 set +e
-test_result=$(FORCE_COLOR=0 npm run test 2>&1)
+test_result=$(FORCE_COLOR=0 bun test --coverage ./test/unit ./test/e2e 2>&1)
 test_exit_code=$?
 set -e
 
@@ -22,10 +22,10 @@ if (($test_exit_code != 0)); then
     exit 1;
 fi
 
-# Line coverage from the "all files" row of the coverage report
+# Line coverage from the "All files" row of the coverage report
 coverage_percent=$(
     echo "$test_result" \
-    | grep 'all files' \
+    | grep '^All files' \
     | awk -F'|' '{gsub(/ /, "", $2); print $2}'
 )
 

@@ -1,4 +1,4 @@
-module.exports = {
+export default {
     getOptions() {
         const options = this.getOrigin({
             ...this,
