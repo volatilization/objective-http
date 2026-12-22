@@ -25,26 +25,8 @@ export default {
             body: receivedRequest.getBody(),
         });
 
-        const response = { ...this.getResponse() };
+        const response = { ...this.getResponse(), ...handleResult };
 
-        if (handleResult.status !== undefined) {
-            response.status = handleResult.status;
-        }
-
-        if (handleResult.headers !== undefined) {
-            response.headers = handleResult.headers;
-        }
-
-        if (handleResult.body !== undefined) {
-            response.body = handleResult.body;
-        }
-
-        response.send();
-
-        return this;
-    },
-
-    getStateFields() {
-        return ['request', 'response', 'implementation'];
+        return response.send();
     },
 };

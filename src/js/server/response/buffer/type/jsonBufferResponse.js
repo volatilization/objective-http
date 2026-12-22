@@ -1,15 +1,19 @@
 export default {
     getHeaders() {
         return {
-            ...this.getOrigin({
-                ...this,
-                body: this.getBuffer(),
-            }).getHeaders(),
+            ...this.getOrigin({ ...this, body: this.body }).getHeaders(),
             'content-type': 'application/json',
         };
     },
 
-    getBuffer() {
-        return JSON.stringify(this.body);
+    getBody() {
+        return this.body;
+    },
+
+    send() {
+        return Response.json(this.getBody(), {
+            status: this.getStatus(),
+            headers: this.getHeaders(),
+        });
     },
 };

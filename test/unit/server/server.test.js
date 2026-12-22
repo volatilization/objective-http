@@ -1,50 +1,34 @@
-/* node:coverage disable */
+import adam from 'objective-gen';
 
-import adam from '../../../src/js/adam.js';
-
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from 'bun:test';
 
 import server from '../../../src/js/server/server.js';
 
+async function catchRejection(promise) {
+    return await promise.then(
+        () => null,
+        (error) => error,
+    );
+}
+
 describe('server', () => {
-    it('start rejects when createServer throws', async () => {
+    it('getters', () => {
         const srv = {
             ...server,
-            getHttp: () => ({
-                createServer: () => {
-                    throw new Error('boom');
-                },
-            }),
+            endpoint: 'endpoint',
+            errorResponse: 'errorResponse',
+            options: 'options',
         };
 
-        await assert.rejects(
-            srv.start(),
-            (e) => e.cause?.code === 'SERVER_INIT_FAIL',
-        );
-    });
-
-    it('stop rejects when close throws', async () => {
-        const srv = {
-            ...server,
-            instance: {
-                close: () => {
-                    throw new Error('boom');
-                },
-            },
-        };
-
-        await assert.rejects(
-            srv.stop(),
-            (e) => e.cause?.code === 'SERVER_SHUTDOWN_FAIL',
-        );
+        expect(srv.getEndpoint()).toBe('endpoint');
+        expect(srv.getErrorResponse()).toBe('errorResponse');
+        expect(srv.getOptions()).toBe('options');
     });
 
     it('getOrigin', () => {
         const srv = {
             ...adam,
             ...server,
-            http: 'http',
             endpoint: 'endpoint',
             errorResponse: 'errorResponse',
             options: 'options',
@@ -52,9 +36,38 @@ describe('server', () => {
 
         const origin = srv.getOrigin();
 
-        assert.strictEqual(origin.http, 'http');
-        assert.strictEqual(origin.endpoint, 'endpoint');
-        assert.strictEqual(origin.errorResponse, 'errorResponse');
-        assert.strictEqual(origin.options, 'options');
+        expect(origin.endpoint).toBe('endpoint');
+        expect(origin.errorResponse).toBe('errorResponse');
+        expect(origin.options).toBe('options');
+    });
+
+    it('start rejects when the transport cannot initialize', async () => {
+        const error = await catchRejection({ ...server }.start());
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error.cause?.code).toBe('SERVER_INIT_FAIL');
+    });
+
+    it('stop resolves with the instance cleared', async () => {
+        const srv = { ...server, instance: { stop() {} } };
+
+        const result = await srv.stop();
+
+        expect(result.instance).toBeUndefined();
+    });
+
+    it('stop rejects when instance.stop throws', async () => {
+        const srv = {
+            ...server,
+            instance: {
+                stop() {
+                    throw new Error('boom');
+                },
+            },
+        };
+
+        const error = await catchRejection(srv.stop());
+
+        expect(error.cause?.code).toBe('SERVER_SHUTDOWN_FAIL');
     });
 });

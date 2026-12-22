@@ -1,62 +1,47 @@
-/* node:coverage disable */
+import adam from 'objective-gen';
 
-import adam from '../../../../src/js/adam.js';
-
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from 'bun:test';
 
 import request from '../../../../src/js/server/request/request.js';
 
 describe('server request', () => {
-    it('getUrl parses once and caches', () => {
-        const req = { ...request, getStream: () => ({ url: '/test?x=x0' }) };
+    it('getStream', () => {
+        const req = { ...request, stream: 'stream' };
 
-        const url = req.getUrl();
-
-        assert.strictEqual(url.pathname, '/test');
-        assert.strictEqual(url.searchParams.get('x'), 'x0');
-        assert.strictEqual(req.getUrl(), url);
+        expect(req.getStream()).toBe('stream');
     });
 
-    it('getQuery returns the parsed search params', () => {
-        const req = { ...request, getStream: () => ({ url: '/test?x=x0' }) };
+    it('getOrigin', () => {
+        const req = { ...adam, ...request, stream: 'stream' };
 
-        assert.strictEqual(req.getQuery().get('x'), 'x0');
-    });
-
-    it('getRoute returns method and path', () => {
-        const req = {
-            ...request,
-            getStream: () => ({ method: 'GET', url: '/users/1' }),
-        };
-
-        assert.deepEqual(req.getRoute(), { method: 'GET', path: '/users/1' });
-    });
-
-    it('getHeaders wraps the stream headers', () => {
-        const req = {
-            ...request,
-            getStream: () => ({ headers: { 'content-type': 'text/plain' } }),
-        };
-
-        assert.strictEqual(req.getHeaders().get('content-type'), 'text/plain');
-    });
-
-    it('getBody returns the stream', () => {
-        const req = { ...request, getStream: () => 'stream' };
-
-        assert.strictEqual(req.getBody(), 'stream');
+        expect(req.getOrigin().stream).toBe('stream');
     });
 
     it('receive returns itself', () => {
         const req = { ...request, stream: 'stream' };
 
-        assert.strictEqual(req.receive(), req);
+        expect(req.receive()).toBe(req);
     });
 
-    it('getOrigin returns the stream', () => {
-        const req = { ...adam, ...request, stream: 'stream' };
+    it('getQuery parses the stream url', () => {
+        const req = {
+            ...request,
+            getStream: () => ({ url: 'http://localhost:3000/test?x=x0' }),
+        };
 
-        assert.strictEqual(req.getOrigin().stream, 'stream');
+        expect(req.getQuery().get('x')).toBe('x0');
+    });
+
+    it('getHeaders returns the stream headers', () => {
+        const headers = new Headers({ 'content-type': 'text/plain' });
+        const req = { ...request, getStream: () => ({ headers }) };
+
+        expect(req.getHeaders()).toBe(headers);
+    });
+
+    it('getBody returns the stream body', () => {
+        const req = { ...request, getStream: () => ({ body: 'body' }) };
+
+        expect(req.getBody()).toBe('body');
     });
 });

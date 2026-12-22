@@ -24,7 +24,7 @@ jobs:
       - name: Install latest npm
         run: npm install -g npm@latest
       - name: Install the dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
       - name: Initialize Git user
         run: |
             git config --global user.email "volatilization@yandex.ru" 

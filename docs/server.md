@@ -1,18 +1,20 @@
 # Server
 
-The `server` object represents a `node:http` server built from proxy objects.
+The `server` object represents a Bun server built from proxy objects and backed
+by [`Bun.serve`](https://bun.com/docs/api/route).
 
-- `endpoint` — an `endpoints` object holding all endpoints of your application
-- `options` — `node:http` options passed to `server.listen()` when the server starts
+- `endpoint` — an `endpoints` object holding all endpoints of your application;
+  it compiles them into `Bun.serve` `routes`, so matching, `:param` precedence
+  and percent-decoding are done by Bun
+- `options` — options passed to `Bun.serve()` when the server starts
 - `errorResponse` — object used for error handling (maps errors to statuses)
-- `http` — the `node:http` module
 
 ## Streaming vs buffered
 
 Every `request`/`response` comes in two flavors:
 
-- **streaming** (the base `request`/`response`) — the body is a `node:stream.Readable`,
-  nothing is buffered;
+- **streaming** (the base `request`/`response`) — the body is a web
+  `ReadableStream` / any web-streamable value, nothing is buffered;
 - **buffer** — the body is collected into a `Buffer`, optionally parsed as JSON.
 
 An endpoint is `{ ...endpoint, request, response, implementation }`, where the
@@ -21,7 +23,6 @@ An endpoint is `{ ...endpoint, request, response, implementation }`, where the
 ## `myServer` example
 
 ```javascript
-import http from 'node:http';
 import { server } from 'objective-http';
 
 const {
@@ -46,7 +47,6 @@ const myServer = {
     endpoint: myEndpoints,
     errorResponse: myErrorResponse,
     options: { port: 8080 },
-    http,
 };
 
 await myServer.start();
@@ -89,8 +89,10 @@ const myEndpoints = {
 
 ## `myEndpoint` example
 
-The `handle` method receives `{ headers, query, pathParams, body }`. For a buffered
-request `body` is a `Buffer`, for a streaming request it is a `Readable`.
+The `handle` method receives `{ headers, query, pathParams, body }`. For a
+buffered request `body` is a `Buffer`, for a streaming request it is a
+`ReadableStream`. `headers` is a `Headers` instance and `query` is a plain
+object.
 
 ```javascript
 const myChunkEndpoint = {
@@ -112,8 +114,8 @@ const myChunkEndpoint = {
 
 ## Path parameters
 
-Routes support `:name` segments and a `**` wildcard. Matched values are passed as
-`pathParams`:
+Routes support `:name` segments. Bun matches static routes over parameter
+routes, and percent-decodes matched values:
 
 ```javascript
 const myUserEndpoint = {
@@ -133,12 +135,11 @@ const myUserEndpoint = {
 
 ## Streaming endpoint
 
-The base `request`/`response` are streaming: the body is never buffered, it is read
-and written as a `Readable`.
+The base `request`/`response` are streaming: the body is never buffered, it is
+read as a `ReadableStream` and written as any web-streamable value (a
+`ReadableStream`, an async iterable, a `BunFile`, etc.).
 
 ```javascript
-import { Readable } from 'node:stream';
-
 const myStreamEndpoint = {
     ...endpoint,
     request: request,
@@ -153,7 +154,9 @@ const myStreamEndpoint = {
 
             return {
                 status: 200,
-                body: Readable.from([`received ${size} bytes`]),
+                body: (async function* () {
+                    yield `received ${size} bytes`;
+                })(),
             };
         },
     },
@@ -180,5 +183,6 @@ const myErrorResponse = {
 };
 ```
 
-The server sends any error thrown during request handling (including unmatched
-routes) through `errorResponse`.
+The server sends any error thrown during request handling through
+`errorResponse`. Requests no route matched (`Bun.serve`'s `fetch` fallback)
+are sent through it with a `ENDPOINT_NOT_IMPLEMENTED` error.

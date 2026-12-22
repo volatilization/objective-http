@@ -19,8 +19,4 @@ export default {
             });
         }
     },
-
-    getStateFields() {
-        return ['body'];
-    },
 };

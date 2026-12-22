@@ -5,24 +5,16 @@ export default {
 
     async receive() {
         try {
-            const chunks = [];
-
-            for await (const chunk of this.getStream()) {
-                chunks.push(chunk);
-            }
+            const text = await this.getStream().text();
 
             return {
                 ...this,
-                body: Buffer.concat(chunks),
+                body: Buffer.from(text),
             };
         } catch (e) {
             throw new Error('Server request error', {
                 cause: { error: e, code: 'REQUEST_ERROR' },
             });
         }
-    },
-
-    getStateFields() {
-        return ['body'];
     },
 };

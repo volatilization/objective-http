@@ -1,8 +1,4 @@
 export default Object.freeze({
-    getHttp() {
-        return this.http;
-    },
-
     getEndpoint() {
         return this.endpoint;
     },
@@ -18,35 +14,29 @@ export default Object.freeze({
     start() {
         return new Promise((resolve, reject) => {
             try {
-                const instance = this.getHttp().createServer(
-                    async (requestStream, responseStream) => {
-                        const endpoint = this.getEndpoint();
-
-                        try {
-                            await {
-                                ...endpoint,
-                                request: {
-                                    ...endpoint.getRequest(),
-                                    stream: requestStream,
+                const instance = Bun.serve({
+                    development: false,
+                    ...this.getOptions(),
+                    routes: this.getEndpoint().getRoutes(),
+                    fetch: (request) => {
+                        throw new Error(
+                            `Endpoint for ${JSON.stringify({
+                                method: request.method,
+                                url: request.url,
+                            })} not implemented`,
+                            {
+                                cause: {
+                                    code: 'ENDPOINT_NOT_IMPLEMENTED',
                                 },
-                                response: {
-                                    ...endpoint.getResponse(),
-                                    stream: responseStream,
-                                },
-                            }.handle();
-                        } catch (e) {
-                            ({
-                                ...this.getErrorResponse(),
-                                stream: responseStream,
-                                error: e,
-                            }).send();
-                        }
+                            },
+                        );
                     },
-                );
+                    error: (error) => {
+                        return { ...this.getErrorResponse(), error }.send();
+                    },
+                });
 
-                instance.listen(this.getOptions(), () =>
-                    resolve({ ...this, instance }),
-                );
+                resolve({ ...this, instance });
             } catch (e) {
                 reject(
                     new Error('Server initializing error', {
@@ -60,9 +50,9 @@ export default Object.freeze({
     stop() {
         return new Promise((resolve, reject) => {
             try {
-                this.instance.close(() =>
-                    resolve({ ...this, instance: undefined }),
-                );
+                this.instance.stop(true);
+
+                resolve({ ...this, instance: undefined });
             } catch (e) {
                 reject(
                     new Error('Server shutdown error', {
@@ -71,9 +61,5 @@ export default Object.freeze({
                 );
             }
         });
-    },
-
-    getStateFields() {
-        return ['http', 'endpoint', 'errorResponse', 'options'];
     },
 });

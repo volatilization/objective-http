@@ -1,23 +1,19 @@
 import { parseArgs, parseNumber } from './args.js';
 import { createApp } from './app.js';
+import { createRawApp } from './raw-app.js';
 import { summarizeSamples } from './stats.js';
 
 const args = parseArgs(process.argv.slice(2));
-const target = args.target ?? 'node';
+const target = args.target ?? 'lib';
 
-if (target !== 'node' && target !== 'bun') {
+if (target !== 'lib' && target !== 'raw') {
     throw new Error(`Unsupported --target: ${target}`);
 }
 
-if (target === 'bun' && !process.versions.bun) {
-    throw new Error('Target "bun" must be started with the bun runtime');
-}
-
-const port = parseNumber(
-    'port',
-    args.port ?? (target === 'bun' ? 8101 : 8100),
-    { min: 1, integer: true },
-);
+const port = parseNumber('port', args.port ?? 8100, {
+    min: 1,
+    integer: true,
+});
 const waitFast = parseNumber('wait-fast', args['wait-fast'] ?? 1000, {
     min: 0,
     integer: true,
@@ -36,13 +32,10 @@ const sampleInterval = parseNumber(
     { min: 10, integer: true },
 );
 
-const app = createApp({
-    target,
-    port,
-    waitFast,
-    waitSlow,
-    objects,
-});
+const app =
+    target === 'raw'
+        ? createRawApp({ port, waitFast, waitSlow, objects })
+        : createApp({ port, waitFast, waitSlow, objects });
 
 let runningServer;
 let sampleTimer;
@@ -108,9 +101,7 @@ function stopSampling() {
 
 function runtimeInfo() {
     return {
-        node: process.versions.node ?? null,
         bun: process.versions.bun ?? null,
-        v8: process.versions.v8 ?? null,
         execPath: process.execPath,
     };
 }
@@ -125,7 +116,7 @@ function finish() {
     }, 1500);
 }
 
-function sendResult() {
+async function sendResult() {
     const captured = stopSampling();
     const result = {
         target,
@@ -141,57 +132,30 @@ function sendResult() {
         summary: summarizeSamples(captured),
     };
 
-    process.stdout.write(`BENCH_RESULT ${JSON.stringify(result)}\n`, () => {
-        finish();
-    });
+    await Bun.write(Bun.stdout, `BENCH_RESULT ${JSON.stringify(result)}\n`);
+
+    finish();
 }
 
-function handleCommand(command) {
+async function handleCommand(command) {
     if (command === 'start') {
         startSampling();
-        process.stdout.write('BENCH_STARTED\n');
+        await Bun.write(Bun.stdout, 'BENCH_STARTED\n');
         return;
     }
 
     if (command === 'stop') {
-        sendResult();
+        await sendResult();
     }
 }
 
-let stdinBuffer = '';
-
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => {
-    stdinBuffer += chunk;
-
-    let newline;
-
-    while ((newline = stdinBuffer.indexOf('\n')) !== -1) {
-        const line = stdinBuffer.slice(0, newline).trim();
-        stdinBuffer = stdinBuffer.slice(newline + 1);
-
-        if (line) {
-            handleCommand(line);
-        }
-    }
-});
-process.stdin.on('end', () => {
-    finish();
-});
-process.on('SIGTERM', () => {
-    finish();
-});
-process.on('SIGINT', () => {
-    finish();
-});
-
 app.start()
-    .then((started) => {
+    .then(async (started) => {
         runningServer = started;
 
-        process.stdout.write(
+        await Bun.write(
+            Bun.stdout,
             `BENCH_READY ${JSON.stringify({
-                target,
                 url: `http://127.0.0.1:${port}`,
                 pid: process.pid,
             })}\n`,
@@ -201,3 +165,23 @@ app.start()
         console.error(error);
         process.exit(1);
     });
+
+const decoder = new TextDecoder();
+let stdinBuffer = '';
+
+for await (const chunk of Bun.stdin.stream()) {
+    stdinBuffer += decoder.decode(chunk, { stream: true });
+
+    let newline;
+
+    while ((newline = stdinBuffer.indexOf('\n')) !== -1) {
+        const line = stdinBuffer.slice(0, newline).trim();
+        stdinBuffer = stdinBuffer.slice(newline + 1);
+
+        if (line) {
+            await handleCommand(line);
+        }
+    }
+}
+
+finish();

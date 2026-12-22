@@ -38,8 +38,4 @@ export default {
             },
         );
     },
-
-    getStateFields() {
-        return ['response', 'url', 'options', 'body'];
-    },
 };
