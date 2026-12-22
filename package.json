@@ -1,6 +1,6 @@
 {
     "name": "objective-http",
-    "version": "4.0.0",
+    "version": "4.0.0-bun",
     "description": "Proxy objects for creating an HTTP server on Bun",
     "keywords": [
         "web",
