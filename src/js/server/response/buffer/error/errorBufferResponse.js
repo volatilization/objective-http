@@ -14,8 +14,4 @@ export default {
     getBuffer() {
         return this.getError().message;
     },
-
-    getStateFields() {
-        return ['error', 'errorMap'];
-    },
 };

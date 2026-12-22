@@ -1,15 +1,19 @@
-/* node:coverage disable */
-
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from 'bun:test';
 
 import clientBufferResponse from '../../../../../src/js/client/response/buffer/bufferResponse.js';
+
+async function catchRejection(promise) {
+    return await promise.then(
+        () => null,
+        (error) => error,
+    );
+}
 
 describe('client buffer response', () => {
     it('getBody returns the buffered body', () => {
         const res = { ...clientBufferResponse, body: Buffer.from('hi') };
 
-        assert.strictEqual(res.getBody(), res.body);
+        expect(res.getBody()).toBe(res.body);
     });
 
     it('receive resolves the buffered body', async () => {
@@ -25,8 +29,8 @@ describe('client buffer response', () => {
 
         const received = await res.receive();
 
-        assert.strictEqual(received.status, 200);
-        assert.strictEqual(received.body.toString(), 'hi');
+        expect(received.status).toBe(200);
+        expect(received.body.toString()).toBe('hi');
     });
 
     it('receive rejects when arrayBuffer rejects', async () => {
@@ -39,10 +43,9 @@ describe('client buffer response', () => {
             }),
         };
 
-        await assert.rejects(
-            res.receive(),
-            (e) => e.cause?.code === 'RESPONSE_ERROR',
-        );
+        const error = await catchRejection(res.receive());
+
+        expect(error.cause?.code).toBe('RESPONSE_ERROR');
     });
 
     it('receive rejects when getStream throws', async () => {
@@ -53,9 +56,8 @@ describe('client buffer response', () => {
             },
         };
 
-        await assert.rejects(
-            res.receive(),
-            (e) => e.cause?.code === 'RESPONSE_ERROR',
-        );
+        const error = await catchRejection(res.receive());
+
+        expect(error.cause?.code).toBe('RESPONSE_ERROR');
     });
 });

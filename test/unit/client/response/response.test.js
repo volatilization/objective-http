@@ -1,7 +1,4 @@
-/* node:coverage disable */
-
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from 'bun:test';
 
 import clientResponse from '../../../../src/js/client/response/response.js';
 
@@ -9,12 +6,12 @@ describe('client response', () => {
     it('getBody returns the stream body', () => {
         const res = { ...clientResponse, getStream: () => ({ body: 'body' }) };
 
-        assert.strictEqual(res.getBody(), 'body');
+        expect(res.getBody()).toBe('body');
     });
 
     it('ok reflects the status', () => {
-        assert.strictEqual({ ...clientResponse, status: 200 }.ok(), true);
-        assert.strictEqual({ ...clientResponse, status: 500 }.ok(), false);
+        expect({ ...clientResponse, status: 200 }.ok()).toBe(true);
+        expect({ ...clientResponse, status: 500 }.ok()).toBe(false);
     });
 
     it('receive resolves status and headers without buffering', async () => {
@@ -26,7 +23,7 @@ describe('client response', () => {
 
         const received = await res.receive();
 
-        assert.strictEqual(received.getStatus(), 200);
-        assert.deepEqual(Object.fromEntries(received.getHeaders()), { x: 'y' });
+        expect(received.getStatus()).toBe(200);
+        expect(Object.fromEntries(received.getHeaders())).toEqual({ x: 'y' });
     });
 });

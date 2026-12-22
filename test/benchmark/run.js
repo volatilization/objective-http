@@ -1,14 +1,9 @@
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
 import { parseArgs, parseNumber } from './args.js';
 import { summarizeValues } from './stats.js';
 
 const MIB = 1024 * 1024;
-const TARGETS = {
-    node: { implementation: 'node:http', defaultPort: 8100 },
-    bun: { implementation: 'Bun.serve', defaultPort: 8101 },
-};
+const DEFAULT_PORT = 8100;
+const REPO_ROOT = `${import.meta.dir}/../..`;
 
 function sleep(ms) {
     return new Promise((resolve) => {
@@ -47,26 +42,23 @@ function withTimeout(promise, ms, message) {
     });
 }
 
-function resolveExecutable(target, args) {
-    const currentIsBun = Boolean(process.versions.bun);
-
-    if (target === 'bun') {
-        if (args['bun-bin']) {
-            return args['bun-bin'];
-        }
-
-        return currentIsBun ? process.execPath : 'bun';
+function resolveExecutable(args) {
+    if (args['aot-bin']) {
+        return { executable: args['aot-bin'], script: false };
     }
 
-    if (args['node-bin']) {
-        return args['node-bin'];
+    if (args['bun-bin']) {
+        return { executable: args['bun-bin'], script: true };
     }
 
-    return currentIsBun ? 'node' : process.execPath;
+    return {
+        executable: process.versions.bun ? process.execPath : 'bun',
+        script: true,
+    };
 }
 
 function printHelp() {
-    console.log(`Usage: node test/benchmark/run.js --target <node|bun> [options]
+    console.log(`Usage: bun test/benchmark/run.js [options]
 
 Runs the benchmark server in a child process and generates HTTP load against
 its /fast and /slow endpoints. Both endpoints create a new business object
@@ -74,26 +66,24 @@ graph via object spread on every request, wait asynchronously, then respond
 with JSON.
 
 Options:
-  --target <node|bun>     Server implementation and runtime to benchmark
+  --target <lib|raw>      objective-http wrapper or raw Bun.serve baseline
   --duration <seconds>    Measurement window (default: 180)
   --warmup <seconds>      Warmup before measurement (default: 15)
   --concurrency <n>       Concurrent in-flight requests (default: 64)
   --wait-fast <ms>        /fast async wait (default: 1000)
   --wait-slow <ms>        /slow async wait (default: 3000)
   --objects <n>           Nested business objects per request (default: 64)
-  --port <n>              Server port (default: 8100 node, 8101 bun)
+  --port <n>              Server port (default: ${DEFAULT_PORT})
   --sample-interval <ms>  Server metrics sampling interval (default: 500)
   --out <path>            Result JSON path (default: test/benchmark/results/...)
-  --node-bin <path>       Node executable override
-  --bun-bin <path>        Bun executable override
+  --bun-bin <path>        Bun executable override (runs the server script with it)
+  --aot-bin <path>        Run a prebuilt AOT executable of the server instead
   --help                  Show this help
 
 Examples:
-  npm run bench:node
-  npm run bench:bun
-  npm run bench:node -- --duration 3600
-  npm run bench:bun -- --duration 3600
-  npm run bench:node -- --duration 5 --warmup 1`);
+  bun run bench
+  bun run bench -- --duration 3600
+  bun run bench -- --duration 5 --warmup 1`);
 }
 
 function formatStats(stats, digits, scale = 1) {
@@ -112,7 +102,7 @@ function formatReport(report) {
     const lines = [];
 
     lines.push(
-        `target: ${meta.target} (${meta.implementation}) | server: node ${runtime.node ?? '-'}${runtime.bun ? ` / bun ${runtime.bun}` : ''}`,
+        `server: bun ${runtime.bun ?? '-'} | target: ${meta.target} (${meta.implementation})`,
     );
     lines.push(
         `config: duration ${meta.durationSec}s | warmup ${meta.warmupSec}s | concurrency ${meta.concurrency} | wait ${meta.waitFastMs}/${meta.waitSlowMs}ms | objects ${meta.objects} | sample ${meta.sampleIntervalMs}ms`,
@@ -145,21 +135,21 @@ function formatReport(report) {
     return lines.join('\n');
 }
 
-async function terminateChild(child, exited) {
-    if (!child || exited()) {
+async function terminateChild(proc, hasExited) {
+    if (!proc || hasExited()) {
         return;
     }
 
-    child.kill('SIGTERM');
+    proc.kill();
 
-    for (let i = 0; i < 20 && !exited(); i++) {
+    for (let i = 0; i < 20 && !hasExited(); i++) {
         await sleep(100);
     }
 
-    if (!exited()) {
-        child.kill('SIGKILL');
+    if (!hasExited()) {
+        proc.kill('SIGKILL');
 
-        for (let i = 0; i < 20 && !exited(); i++) {
+        for (let i = 0; i < 20 && !hasExited(); i++) {
             await sleep(100);
         }
     }
@@ -173,15 +163,14 @@ async function main() {
         return;
     }
 
-    const target = args.target ?? 'node';
-
-    if (!TARGETS[target]) {
-        throw new Error(`Unsupported --target: ${target}`);
-    }
-
     const durationSec = parseNumber('duration', args.duration ?? 180, {
         min: 1,
     });
+    const target = args.target ?? 'lib';
+
+    if (target !== 'lib' && target !== 'raw') {
+        throw new Error(`Unsupported --target: ${target}`);
+    }
     const warmupSec = parseNumber('warmup', args.warmup ?? 15, { min: 0 });
     const concurrency = parseNumber('concurrency', args.concurrency ?? 64, {
         min: 1,
@@ -199,7 +188,7 @@ async function main() {
         min: 0,
         integer: true,
     });
-    const port = parseNumber('port', args.port ?? TARGETS[target].defaultPort, {
+    const port = parseNumber('port', args.port ?? DEFAULT_PORT, {
         min: 1,
         integer: true,
     });
@@ -208,12 +197,12 @@ async function main() {
         args['sample-interval'] ?? 500,
         { min: 10, integer: true },
     );
-    const executable = resolveExecutable(target, args);
-    const serverPath = path.join(import.meta.dirname, 'server.js');
+    const executable = resolveExecutable(args);
+    const serverPath = `${import.meta.dir}/server.js`;
     const durationMs = durationSec * 1000;
     const warmupMs = warmupSec * 1000;
     const serverArgs = [
-        serverPath,
+        ...(executable.script ? [serverPath] : []),
         '--target',
         target,
         '--port',
@@ -229,15 +218,26 @@ async function main() {
     ];
 
     console.log(
-        `starting ${target} (${TARGETS[target].implementation}) with ${executable}`,
+        `starting ${target === 'raw' ? 'raw Bun.serve' : 'objective-http'} benchmark server with ${executable.executable}`,
     );
 
     const startedAt = Date.now();
-    const child = spawn(executable, serverArgs, {
-        cwd: path.join(import.meta.dirname, '..', '..'),
-        env: process.env,
-        stdio: ['pipe', 'pipe', 'inherit'],
-    });
+
+    let proc;
+
+    try {
+        proc = Bun.spawn([executable.executable, ...serverArgs], {
+            cwd: REPO_ROOT,
+            env: process.env,
+            stdin: 'pipe',
+            stdout: 'pipe',
+            stderr: 'inherit',
+        });
+    } catch (error) {
+        console.error(error?.stack ?? error);
+        process.exitCode = 1;
+        return;
+    }
 
     let childExited = false;
     let readySettled = false;
@@ -258,91 +258,81 @@ async function main() {
     readyPromise.catch(() => {});
     resultPromise.catch(() => {});
 
-    const onSignal = (signal) => {
-        child.kill('SIGTERM');
-        process.exit(signal === 'SIGINT' ? 130 : 143);
-    };
-
-    process.once('SIGINT', onSignal);
-    process.once('SIGTERM', onSignal);
-
-    child.on('exit', (code, signal) => {
+    proc.exited.then(() => {
         childExited = true;
+
+        const details = `code=${proc.exitCode}, signal=${proc.signalCode}`;
 
         if (!readySettled) {
             readySettled = true;
             readyReject(
-                new Error(
-                    `benchmark server exited before ready (code=${code}, signal=${signal})`,
-                ),
+                new Error(`benchmark server exited before ready (${details})`),
             );
         }
 
         if (!resultSettled) {
             resultSettled = true;
             resultReject(
-                new Error(
-                    `benchmark server exited before result (code=${code}, signal=${signal})`,
-                ),
+                new Error(`benchmark server exited before result (${details})`),
             );
         }
     });
 
-    child.on('error', (error) => {
-        if (!readySettled) {
-            readySettled = true;
-            readyReject(error);
-        }
+    const onSignal = (signal) => {
+        proc.kill();
+        process.exit(signal === 'SIGINT' ? 130 : 143);
+    };
 
-        if (!resultSettled) {
-            resultSettled = true;
-            resultReject(error);
-        }
-    });
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
 
     let stdoutBuffer = '';
+    const decoder = new TextDecoder();
 
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-        stdoutBuffer += chunk;
+    (async () => {
+        for await (const chunk of proc.stdout) {
+            stdoutBuffer += decoder.decode(chunk, { stream: true });
 
-        let newline;
+            let newline;
 
-        while ((newline = stdoutBuffer.indexOf('\n')) !== -1) {
-            const line = stdoutBuffer.slice(0, newline).trim();
-            stdoutBuffer = stdoutBuffer.slice(newline + 1);
+            while ((newline = stdoutBuffer.indexOf('\n')) !== -1) {
+                const line = stdoutBuffer.slice(0, newline).trim();
+                stdoutBuffer = stdoutBuffer.slice(newline + 1);
 
-            if (!line) {
-                continue;
-            }
-
-            if (line.startsWith('BENCH_READY ')) {
-                if (!readySettled) {
-                    readySettled = true;
-                    readyResolve(JSON.parse(line.slice('BENCH_READY '.length)));
+                if (!line) {
+                    continue;
                 }
 
-                continue;
-            }
+                if (line.startsWith('BENCH_READY ')) {
+                    if (!readySettled) {
+                        readySettled = true;
+                        readyResolve(
+                            JSON.parse(line.slice('BENCH_READY '.length)),
+                        );
+                    }
 
-            if (line.startsWith('BENCH_STARTED')) {
-                continue;
-            }
-
-            if (line.startsWith('BENCH_RESULT ')) {
-                if (!resultSettled) {
-                    resultSettled = true;
-                    resultResolve(
-                        JSON.parse(line.slice('BENCH_RESULT '.length)),
-                    );
+                    continue;
                 }
 
-                continue;
-            }
+                if (line.startsWith('BENCH_STARTED')) {
+                    continue;
+                }
 
-            console.log(`[server] ${line}`);
+                if (line.startsWith('BENCH_RESULT ')) {
+                    if (!resultSettled) {
+                        resultSettled = true;
+                        resultResolve(
+                            JSON.parse(line.slice('BENCH_RESULT '.length)),
+                        );
+                    }
+
+                    continue;
+                }
+
+                console.log(`[server] ${line}`);
+            }
         }
-    });
+    })().catch(() => {});
 
     try {
         const ready = await withTimeout(
@@ -365,7 +355,8 @@ async function main() {
         const sendStart = () => {
             if (!startSent) {
                 startSent = true;
-                child.stdin.write('start\n');
+                proc.stdin.write('start\n');
+                proc.stdin.flush();
             }
         };
 
@@ -458,7 +449,8 @@ async function main() {
         }
 
         await sleepUntil(endAt);
-        child.stdin.write('stop\n');
+        proc.stdin.write('stop\n');
+        proc.stdin.flush();
         await Promise.all(workers);
 
         const serverResult = await withTimeout(
@@ -467,7 +459,7 @@ async function main() {
             'Timed out waiting for benchmark server result',
         );
 
-        await terminateChild(child, () => childExited);
+        await terminateChild(proc, () => childExited);
         process.removeListener('SIGINT', onSignal);
         process.removeListener('SIGTERM', onSignal);
 
@@ -484,7 +476,10 @@ async function main() {
         const report = {
             meta: {
                 target,
-                implementation: TARGETS[target].implementation,
+                implementation:
+                    target === 'raw'
+                        ? 'raw Bun.serve'
+                        : 'objective-http (Bun.serve)',
                 startedAt: new Date(startedAt).toISOString(),
                 durationSec,
                 warmupSec,
@@ -495,7 +490,6 @@ async function main() {
                 port,
                 sampleIntervalMs: sampleInterval,
                 driverRuntime: {
-                    node: process.versions.node ?? null,
                     bun: process.versions.bun ?? null,
                 },
                 serverRuntime: serverResult.runtime,
@@ -506,20 +500,17 @@ async function main() {
         };
         const timestamp = report.meta.startedAt.replace(/[:.]/g, '-');
         const outPath = args.out
-            ? path.resolve(path.join(import.meta.dirname, '..', '..'), args.out)
-            : path.join(
-                  import.meta.dirname,
-                  'results',
-                  `${target}-${timestamp}.json`,
-              );
+            ? args.out.startsWith('/')
+                ? args.out
+                : `${REPO_ROOT}/${args.out}`
+            : `${import.meta.dir}/results/${target}-${timestamp}.json`;
 
-        fs.mkdirSync(path.dirname(outPath), { recursive: true });
-        fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
+        await Bun.write(outPath, JSON.stringify(report, null, 2));
 
         console.log(formatReport(report));
         console.log(`result: ${outPath}`);
     } catch (error) {
-        await terminateChild(child, () => childExited);
+        await terminateChild(proc, () => childExited);
         throw error;
     }
 }

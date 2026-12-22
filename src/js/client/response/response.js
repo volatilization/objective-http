@@ -26,8 +26,4 @@ export default {
             headers: this.getStream().headers,
         };
     },
-
-    getStateFields() {
-        return ['stream', 'status', 'headers'];
-    },
 };

@@ -3,40 +3,19 @@ export default {
         return this.stream;
     },
 
-    getUrl() {
-        if (this.url) {
-            return this.url;
-        }
-
-        this.url = new URL(`http://localhost${this.getStream().url}`);
-
-        return this.url;
-    },
-
     getQuery() {
-        return this.getUrl().searchParams;
+        return new URL(this.getStream().url).searchParams;
     },
 
     getHeaders() {
-        return new Headers(this.getStream().headers);
-    },
-
-    getRoute() {
-        return {
-            method: this.getStream().method,
-            path: this.getUrl().pathname,
-        };
+        return this.getStream().headers;
     },
 
     getBody() {
-        return this.getStream();
+        return this.getStream().body;
     },
 
     receive() {
         return this;
-    },
-
-    getStateFields() {
-        return ['stream'];
     },
 };

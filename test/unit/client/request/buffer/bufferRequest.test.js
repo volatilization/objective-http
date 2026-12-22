@@ -1,7 +1,4 @@
-/* node:coverage disable */
-
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from 'bun:test';
 
 import clientBufferRequest from '../../../../../src/js/client/request/buffer/bufferRequest.js';
 
@@ -9,13 +6,13 @@ describe('client buffer request', () => {
     it('getBuffer returns the body', () => {
         const req = { ...clientBufferRequest, body: Buffer.from('hi') };
 
-        assert.strictEqual(req.getBuffer(), req.body);
+        expect(req.getBuffer()).toBe(req.body);
     });
 
     it('getBody returns the buffer directly', () => {
         const req = { ...clientBufferRequest, body: Buffer.from('hi') };
 
-        assert.strictEqual(req.getBody(), req.body);
+        expect(req.getBody()).toBe(req.body);
     });
 
     it('getOptions adds content-length', () => {
@@ -27,7 +24,20 @@ describe('client buffer request', () => {
 
         const options = req.getOptions();
 
-        assert.strictEqual(options.method, 'POST');
-        assert.strictEqual(options.headers['content-length'], 5);
+        expect(options.method).toBe('POST');
+        expect(options.headers['content-length']).toBe(5);
+    });
+
+    it('getOptions adds zero content-length without a buffer', () => {
+        const req = {
+            ...clientBufferRequest,
+            body: null,
+            getOrigin: () => ({ getOptions: () => ({ method: 'POST' }) }),
+        };
+
+        const options = req.getOptions();
+
+        expect(options.method).toBe('POST');
+        expect(options.headers['content-length']).toBe(0);
     });
 });

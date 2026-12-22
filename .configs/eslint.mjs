@@ -13,7 +13,7 @@ export default defineConfig([
     { files: ['**/*.js'], languageOptions: { sourceType: 'module' } },
     {
         files: ['**/*.{js,mjs,cjs}'],
-        languageOptions: { globals: globals.node },
+        languageOptions: { globals: globals.bunBuiltin },
         plugins: { js },
         extends: ['js/recommended'],
         rules: {
@@ -25,12 +25,6 @@ export default defineConfig([
         plugins: { json },
         language: 'json/json',
         extends: ['json/recommended'],
-    },
-    {
-        files: ['package-lock.json'],
-        rules: {
-            'json/no-empty-keys': 'off',
-        },
     },
     {
         files: ['**/*.md'],

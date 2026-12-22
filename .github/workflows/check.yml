@@ -12,17 +12,13 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
-      - name: Setup nodejs
-        uses: actions/setup-node@v4
-        with:
-          node-version: 'lts/*'
       - name: Setup bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - name: Install the dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
       - name: Linter check
-        run: npm run lint
+        run: bun run lint
       - name: Tests check
-        run: npm run test:coverage
+        run: bun run test:coverage

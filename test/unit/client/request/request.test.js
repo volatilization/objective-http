@@ -1,17 +1,21 @@
-/* node:coverage disable */
+import adam from 'objective-gen';
 
-import adam from '../../../../src/js/adam.js';
-
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from 'bun:test';
 
 import clientRequest from '../../../../src/js/client/request/request.js';
+
+async function catchRejection(promise) {
+    return await promise.then(
+        () => null,
+        (error) => error,
+    );
+}
 
 describe('client request', () => {
     it('getUrl returns the set url', () => {
         const req = { ...clientRequest, url: 'http://test' };
 
-        assert.strictEqual(req.getUrl(), 'http://test');
+        expect(req.getUrl()).toBe('http://test');
     });
 
     it('getUrl builds from host, port and path', () => {
@@ -20,19 +24,28 @@ describe('client request', () => {
             options: { host: 'example.com', port: 8080, path: '/foo' },
         };
 
-        assert.strictEqual(req.getUrl(), 'http://example.com:8080/foo');
+        expect(req.getUrl()).toBe('http://example.com:8080/foo');
+    });
+
+    it('getUrl honors the protocol option', () => {
+        const req = {
+            ...clientRequest,
+            options: { protocol: 'https:', host: 'example.com' },
+        };
+
+        expect(req.getUrl()).toBe('https://example.com/');
     });
 
     it('getUrl falls back to localhost with root path', () => {
         const req = { ...clientRequest, options: {} };
 
-        assert.strictEqual(req.getUrl(), 'http://localhost/');
+        expect(req.getUrl()).toBe('http://localhost/');
     });
 
     it('getBody', () => {
         const req = { ...clientRequest, body: 'body' };
 
-        assert.strictEqual(req.getBody(), 'body');
+        expect(req.getBody()).toBe('body');
     });
 
     it('getOrigin', () => {
@@ -47,17 +60,17 @@ describe('client request', () => {
 
         const origin = req.getOrigin();
 
-        assert.strictEqual(origin.response, 'response');
-        assert.strictEqual(origin.url, 'url');
-        assert.strictEqual(origin.options, 'options');
-        assert.strictEqual(origin.body, 'body');
+        expect(origin.response).toBe('response');
+        expect(origin.url).toBe('url');
+        expect(origin.options).toBe('options');
+        expect(origin.body).toBe('body');
     });
 
     it('send fetches and receives', async () => {
         const originalFetch = globalThis.fetch;
         globalThis.fetch = async (url, options) => {
-            assert.strictEqual(url, 'http://test');
-            assert.strictEqual(options.body, 'body');
+            expect(url).toBe('http://test');
+            expect(options.body).toBe('body');
             return { status: 200 };
         };
 
@@ -72,7 +85,7 @@ describe('client request', () => {
                 },
             };
 
-            assert.strictEqual(await req.send(), 'received');
+            await expect(req.send()).resolves.toBe('received');
         } finally {
             globalThis.fetch = originalFetch;
         }
@@ -92,10 +105,9 @@ describe('client request', () => {
                 response: {},
             };
 
-            await assert.rejects(
-                req.send(),
-                (e) => e.cause?.code === 'REQUEST_ERROR',
-            );
+            const error = await catchRejection(req.send());
+
+            expect(error.cause?.code).toBe('REQUEST_ERROR');
         } finally {
             globalThis.fetch = originalFetch;
         }

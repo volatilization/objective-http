@@ -1,8 +1,5 @@
-import { performance } from 'node:perf_hooks';
-import assert from 'node:assert';
-
 import serverTree from '../../src/js/server/index.js';
-import adam from '../../src/js/adam.js';
+import adam from 'objective-gen';
 
 const {
     request: {
@@ -41,7 +38,7 @@ function buildRuntime(requestObj, bufferRequestObj, jsonBufferRequestObj) {
     };
 }
 
-// New chain: adam (inline getOrigin) + getStateFields.
+// New chain: adam (inline getOrigin), state derived from object data.
 const newRuntime = buildRuntime(request, bufferRequest, jsonBufferRequest);
 
 // Old chain: the same method set, but the recursive per-level getOrigin.
@@ -52,14 +49,16 @@ const oldRuntime = buildRuntime(
 );
 
 // Sanity check: both produce the same view.
-assert.strictEqual(
-    newRuntime.getOrigin().stream.url,
-    oldRuntime.getOrigin().stream.url,
-);
-assert.strictEqual(
-    newRuntime.getOrigin().body.toString(),
-    oldRuntime.getOrigin().body.toString(),
-);
+if (newRuntime.getOrigin().stream.url !== oldRuntime.getOrigin().stream.url) {
+    throw new Error('getOrigin sanity check failed: stream.url mismatch');
+}
+
+if (
+    newRuntime.getOrigin().body.toString() !==
+    oldRuntime.getOrigin().body.toString()
+) {
+    throw new Error('getOrigin sanity check failed: body mismatch');
+}
 
 function measure(fn, iterations) {
     for (let i = 0; i < 2000; i += 1) {
@@ -94,9 +93,7 @@ function bench(label, fn, iterations, runs) {
 
 const iterations = 200000;
 const runs = 5;
-const runtime = process.versions.bun
-    ? `bun ${process.versions.bun}`
-    : `node ${process.versions.node}`;
+const runtime = `bun ${process.versions.bun}`;
 
 console.log(
     `getOrigin() microbenchmark — json request chain (3 levels), ${runtime}`,

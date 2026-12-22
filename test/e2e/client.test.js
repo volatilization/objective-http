@@ -1,11 +1,9 @@
-/* node:coverage disable */
+import { describe, it, beforeAll, afterAll, expect } from 'bun:test';
 
-import { describe, it, before, after } from 'node:test';
-import assert from 'node:assert';
-import http from 'node:http';
-
-import serverTree from '../../src/js/server/index.js';
-import clientTree from '../../src/js/client/index.js';
+import {
+    server as serverTree,
+    client as clientTree,
+} from '../../src/js/index.js';
 
 const {
     server,
@@ -25,23 +23,23 @@ const {
     },
 } = serverTree;
 
-const testedServerBufferRequest = { ...bufferRequest, origin: request };
-const testedServerJsonBufferRequest = {
+const composedBufferRequest = { ...bufferRequest, origin: request };
+const composedJsonBufferRequest = {
     ...jsonBufferRequest,
-    origin: testedServerBufferRequest,
+    origin: composedBufferRequest,
 };
-const testedServerBufferResponse = { ...bufferResponse, origin: response };
-const testedServerJsonBufferResponse = {
+const composedBufferResponse = { ...bufferResponse, origin: response };
+const composedJsonBufferResponse = {
     ...jsonBufferResponse,
-    origin: testedServerBufferResponse,
+    origin: composedBufferResponse,
 };
-const testedServerPlainBufferResponse = {
+const composedPlainBufferResponse = {
     ...plainBufferResponse,
-    origin: testedServerBufferResponse,
+    origin: composedBufferResponse,
 };
-const testedServerErrorResponse = {
+const composedErrorResponse = {
     ...errorBufferResponse,
-    origin: testedServerBufferResponse,
+    origin: composedBufferResponse,
     errorMap: (error) => {
         if (error.cause?.code === 'ENDPOINT_NOT_IMPLEMENTED') {
             return 501;
@@ -66,20 +64,8 @@ const chunkEndpoints = [
             throw new Error('WTF');
         },
     },
-    {
-        route: {
-            method: 'GET',
-            path: '/test',
-        },
-
-        handle() {
-            return {
-                status: 200,
-                body: 'success',
-            };
-        },
-    },
 ];
+
 const jsonEndpoints = [
     {
         route: {
@@ -108,40 +94,40 @@ const jsonEndpoints = [
         },
     },
 ];
-const testedEndpoints = {
+
+const composedEndpoints = {
     ...endpoints,
     origin: endpoint,
     request: request,
     response: response,
     all: []
         .concat(
-            chunkEndpoints.map((en) => {
+            chunkEndpoints.map((implementation) => {
                 return {
                     ...endpoint,
-                    request: testedServerBufferRequest,
-                    response: testedServerPlainBufferResponse,
-                    implementation: en,
+                    request: composedBufferRequest,
+                    response: composedPlainBufferResponse,
+                    implementation,
                 };
             }),
         )
         .concat(
-            jsonEndpoints.map((en) => {
+            jsonEndpoints.map((implementation) => {
                 return {
                     ...endpoint,
-                    request: testedServerJsonBufferRequest,
-                    response: testedServerJsonBufferResponse,
-                    implementation: en,
+                    request: composedJsonBufferRequest,
+                    response: composedJsonBufferResponse,
+                    implementation,
                 };
             }),
         ),
-}.init();
+};
 
-const testedServer = {
+const composedServer = {
     ...server,
-    endpoint: testedEndpoints,
-    errorResponse: testedServerErrorResponse,
-    options: { port: 8090 },
-    http,
+    endpoint: composedEndpoints,
+    errorResponse: composedErrorResponse,
+    options: { port: 8082 },
 };
 
 const {
@@ -182,71 +168,74 @@ const testedClientJsonBufferRequest = {
 
 describe('client', async () => {
     let s;
-    before(async () => {
-        s = await testedServer.start();
+    beforeAll(async () => {
+        s = await composedServer.start();
     });
-    after(async () => {
+    afterAll(async () => {
         await s.stop();
     });
 
-    await it('should be started', async () => {
-        try {
-            await {
-                ...testedClientBufferRequest,
-                url: 'http://localhost:8091',
-            }.send();
-        } catch (e) {
-            assert.strictEqual(e.cause.code, 'REQUEST_ERROR');
+    await it('should reject on connection error', async () => {
+        const error = await {
+            ...testedClientBufferRequest,
+            url: 'http://localhost:8083',
         }
+            .send()
+            .then(
+                () => null,
+                (e) => e,
+            );
+
+        expect(error?.cause?.code).toBe('REQUEST_ERROR');
     });
 
     await it('should return 500', async () => {
         const response = await {
             ...testedClientBufferRequest,
-            url: 'http://localhost:8090/error',
+            url: 'http://localhost:8082/error',
         }.send();
 
-        assert.strictEqual(response.getStatus(), 500);
+        expect(response.getStatus()).toBe(500);
+        expect(response.ok()).toBe(false);
     });
 
     await it('should return 501', async () => {
         const response = await {
             ...testedClientBufferRequest,
-            url: 'http://localhost:8090/not_a_test',
+            url: 'http://localhost:8082/not_a_test',
         }.send();
 
-        assert.strictEqual(response.getStatus(), 501);
-        assert.equal(response.ok(), false);
+        expect(response.getStatus()).toBe(501);
+        expect(response.ok()).toBe(false);
     });
 
     await it('should return 200 and query as body', async () => {
         const response = await {
             ...testedClientJsonBufferRequest,
-            url: 'http://localhost:8090/json/test?x=x0',
+            url: 'http://localhost:8082/json/test?x=x0',
         }.send();
 
-        assert.strictEqual(response.getStatus(), 200);
-        assert.equal(response.ok(), true);
-        assert.deepEqual(response.getBody(), { x: 'x0' });
+        expect(response.getStatus()).toBe(200);
+        expect(response.ok()).toBe(true);
+        expect(response.getBody()).toEqual({ x: 'x0' });
     });
 
     await it('should return 201 and sended body', async () => {
         const response = await {
             ...testedClientJsonBufferRequest,
-            url: 'http://localhost:8090/json/test',
+            url: 'http://localhost:8082/json/test',
             options: {
                 method: 'POST',
             },
             body: { y: 'y0' },
         }.send();
 
-        assert.strictEqual(response.getStatus(), 201);
-        assert.equal(response.ok(), true);
-        assert.deepEqual(response.getBody(), { y: 'y0' });
-        assert.strictEqual(
-            response.getHeaders()?.['content-type'],
+        expect(response.getStatus()).toBe(201);
+        expect(response.ok()).toBe(true);
+        expect(response.getBody()).toEqual({ y: 'y0' });
+        expect(response.getHeaders()?.['content-type']).toBe(
             'application/json',
         );
-        assert.strictEqual(response.getHeaders()?.['content-length'], '10');
+        expect(response.getHeaders()?.['content-length']).toBe('10');
     });
 });

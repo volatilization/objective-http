@@ -1,8 +1,4 @@
 export default {
-    getStream() {
-        return this.stream;
-    },
-
     getStatus() {
         return this.status;
     },
@@ -16,19 +12,16 @@ export default {
     },
 
     send() {
-        const stream = this.getStream();
-        stream.writeHead(this.getStatus(), this.getHeaders());
+        const body = this.getBody();
+        const headers = { ...this.getHeaders() };
 
-        if (this.getBody()) {
-            this.getBody().pipe(stream);
-        } else {
-            stream.end();
+        if (typeof body === 'string' || Buffer.isBuffer(body)) {
+            headers['content-length'] = Buffer.byteLength(body);
         }
 
-        return this;
-    },
-
-    getStateFields() {
-        return ['stream', 'status', 'headers', 'body'];
+        return new Response(body, {
+            status: this.getStatus(),
+            headers,
+        });
     },
 };
