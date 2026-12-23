@@ -1,5 +1,6 @@
 import adam from 'objective-gen';
 import server from './server.js';
+import servers from './servers.js';
 import endpoint from './endpoint/endpoint.js';
 import endpoints from './endpoint/endpoints.js';
 import request from './request/request.js';
@@ -17,6 +18,7 @@ import errorBufferResponse from './response/buffer/error/errorBufferResponse.js'
 
 export default {
     server: { ...adam, ...server },
+    servers: { ...adam, ...server, ...servers },
     endpoint: {
         endpoint: { ...adam, ...endpoint },
         endpoints: { ...adam, ...endpoint, ...endpoints },

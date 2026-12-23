@@ -73,7 +73,10 @@ Options:
   --wait-fast <ms>        /fast async wait (default: 1000)
   --wait-slow <ms>        /slow async wait (default: 3000)
   --objects <n>           Nested business objects per request (default: 64)
-  --port <n>              Server port (default: ${DEFAULT_PORT})
+  --port <n>              Server port (default: ${DEFAULT_PORT}; with --workers n
+                          the cluster uses ports <n>..<n>+workers-1)
+  --workers <n>           Server processes (default: 1); the load driver
+                          round-robins requests across them
   --sample-interval <ms>  Server metrics sampling interval (default: 500)
   --out <path>            Result JSON path (default: test/benchmark/results/...)
   --bun-bin <path>        Bun executable override (runs the server script with it)
@@ -102,16 +105,18 @@ function formatReport(report) {
     const lines = [];
 
     lines.push(
-        `server: bun ${runtime.bun ?? '-'} | target: ${meta.target} (${meta.implementation})`,
+        `server: bun ${runtime.bun ?? '-'} | target: ${meta.target} (${meta.implementation})${meta.workers > 1 ? ` x${meta.workers}` : ''}`,
     );
     lines.push(
-        `config: duration ${meta.durationSec}s | warmup ${meta.warmupSec}s | concurrency ${meta.concurrency} | wait ${meta.waitFastMs}/${meta.waitSlowMs}ms | objects ${meta.objects} | sample ${meta.sampleIntervalMs}ms`,
+        `config: duration ${meta.durationSec}s | warmup ${meta.warmupSec}s | concurrency ${meta.concurrency} | wait ${meta.waitFastMs}/${meta.waitSlowMs}ms | objects ${meta.objects} | workers ${meta.workers} | sample ${meta.sampleIntervalMs}ms`,
     );
     lines.push(
         `requests: ${load.requests} (${load.rps.toFixed(2)} req/s) | ok ${load.successes} | errors ${load.errors} | warmup errors ${load.warmupErrors}`,
     );
     lines.push(`latency ms: ${formatStats(load.latencyMs, 2)}`);
-    lines.push(`CPU % (one core): ${formatStats(server.cpuPercent, 2)}`);
+    lines.push(
+        `CPU %${meta.workers > 1 ? ` (sum of ${meta.workers} processes)` : ' (one core)'}: ${formatStats(server.cpuPercent, 2)}`,
+    );
     lines.push('memory MiB:');
 
     const memoryLabels = [
@@ -192,6 +197,10 @@ async function main() {
         min: 1,
         integer: true,
     });
+    const workers = parseNumber('workers', args.workers ?? 1, {
+        min: 1,
+        integer: true,
+    });
     const sampleInterval = parseNumber(
         'sample-interval',
         args['sample-interval'] ?? 500,
@@ -215,10 +224,12 @@ async function main() {
         String(objects),
         '--sample-interval',
         String(sampleInterval),
+        '--workers',
+        String(workers),
     ];
 
     console.log(
-        `starting ${target === 'raw' ? 'raw Bun.serve' : 'objective-http'} benchmark server with ${executable.executable}`,
+        `starting ${target === 'raw' ? 'raw Bun.serve' : 'objective-http'} benchmark server (${workers} process${workers > 1 ? 'es' : ''}) with ${executable.executable}`,
     );
 
     const startedAt = Date.now();
@@ -341,7 +352,8 @@ async function main() {
             'Timed out waiting for benchmark server to start',
         );
 
-        const baseUrl = ready.url;
+        const baseUrls = ready.urls ?? [ready.url];
+        let nextUrl = 0;
         const measureStart = performance.now() + warmupMs;
         const endAt = measureStart + durationMs;
         const latencies = [];
@@ -376,10 +388,11 @@ async function main() {
                 }
 
                 const requestPath = nextIndex++ % 2 === 0 ? '/fast' : '/slow';
+                const url = `${baseUrls[nextUrl++ % baseUrls.length]}${requestPath}`;
                 const startedRequestAt = performance.now();
 
                 try {
-                    const response = await fetch(`${baseUrl}${requestPath}`, {
+                    const response = await fetch(url, {
                         signal: AbortSignal.timeout(
                             Math.max(10000, waitSlow + 10000),
                         ),
@@ -431,11 +444,11 @@ async function main() {
             }
         };
 
-        const workers = [];
+        const loadWorkers = [];
 
         if (warmupMs > 0) {
             for (let i = 0; i < concurrency; i++) {
-                workers.push(worker());
+                loadWorkers.push(worker());
             }
 
             await sleepUntil(measureStart);
@@ -444,14 +457,14 @@ async function main() {
             sendStart();
 
             for (let i = 0; i < concurrency; i++) {
-                workers.push(worker());
+                loadWorkers.push(worker());
             }
         }
 
         await sleepUntil(endAt);
         proc.stdin.write('stop\n');
         proc.stdin.flush();
-        await Promise.all(workers);
+        await Promise.all(loadWorkers);
 
         const serverResult = await withTimeout(
             resultPromise,
@@ -488,6 +501,7 @@ async function main() {
                 waitSlowMs: waitSlow,
                 objects,
                 port,
+                workers,
                 sampleIntervalMs: sampleInterval,
                 driverRuntime: {
                     bun: process.versions.bun ?? null,
@@ -503,7 +517,7 @@ async function main() {
             ? args.out.startsWith('/')
                 ? args.out
                 : `${REPO_ROOT}/${args.out}`
-            : `${import.meta.dir}/results/${target}-${timestamp}.json`;
+            : `${import.meta.dir}/results/${target}${workers > 1 ? `-x${workers}` : ''}-${timestamp}.json`;
 
         await Bun.write(outPath, JSON.stringify(report, null, 2));
 

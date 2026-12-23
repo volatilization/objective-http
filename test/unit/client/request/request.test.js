@@ -2,7 +2,9 @@ import { describe, it, expect } from 'bun:test';
 
 import clientTree from '../../../../src/js/client/index.js';
 
-const { request: { request: clientRequest } } = clientTree;
+const {
+    request: { request: clientRequest },
+} = clientTree;
 
 async function catchRejection(promise) {
     return await promise.then(

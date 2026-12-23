@@ -53,6 +53,42 @@ await myServer.start();
 await myServer.stop();
 ```
 
+## Multiple server instances
+
+The `servers` object starts several instances of the same server on one port.
+Bun's `reusePort` (`SO_REUSEPORT`) is enabled on every instance, so the kernel
+load-balances incoming connections across them — this is the way to use
+multiple cores, since each `Bun.serve` instance runs its JavaScript handlers
+on a single thread.
+
+The number of instances comes from `threads` or `options.threads`:
+
+```javascript
+import { server } from 'objective-http';
+
+const { servers } = server;
+
+const myServers = {
+    ...servers,
+    origin: myServer,
+    threads: 4,
+};
+
+await myServers.start();
+await myServers.stop();
+```
+
+`start()` starts the instances sequentially and resolves with a `servers`
+object whose `instance` holds every started server. If an instance fails to
+initialize, the already started ones are stopped and `start()` rejects with a
+`SERVERS_INIT_FAIL` error (the original error is kept in `cause.error`).
+`stop()` stops all started instances and rejects with `SERVERS_SHUTDOWN_FAIL`
+if a shutdown fails.
+
+`options` are passed to `Bun.serve()` untouched, so any extra option
+(`hostname`, TLS, etc.) applies to every instance — only `reusePort: true` is
+added by `servers`.
+
 ## `myEndpoints` example
 
 ```javascript

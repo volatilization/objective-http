@@ -44,7 +44,8 @@ Options are passed through `--`:
 | `--wait-fast`       | `1000`                   | `/fast` async wait, milliseconds                                                       |
 | `--wait-slow`       | `3000`                   | `/slow` async wait, milliseconds                                                       |
 | `--objects`         | `64`                     | Nested business objects per request                                                    |
-| `--port`            | `8100`                   | Server port                                                                            |
+| `--port`            | `8100`                   | Server port (with `--workers n` the cluster uses `<port>`..`<port>+n-1`)               |
+| `--workers`         | `1`                      | Number of server processes; the load driver round-robins requests across them          |
 | `--sample-interval` | `500`                    | Metrics sampling interval, ms                                                          |
 | `--out`             | `test/benchmark/results` | Result JSON path                                                                       |
 | `--aot-bin`         |                          | Prebuilt AOT server executable (`bun build --compile --aot`) instead of the JIT script |
@@ -56,6 +57,7 @@ The server process samples itself every `--sample-interval` milliseconds:
 
 - **CPU** — `process.cpuUsage()` deltas as a percentage of one core; values
   above `100%` mean multiple threads (GC/JIT, runtime threads) were busy.
+  With `--workers > 1` the percentages of all server processes are summed.
   The average is time-weighted; median/p95/p99/peak are over interval samples.
 - **Memory** — `process.memoryUsage()` fields: `rss`, `heapTotal`, `heapUsed`,
   `external`, `arrayBuffers` (bytes in the JSON report, MiB in the console).
