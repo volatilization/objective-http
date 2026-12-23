@@ -1,8 +1,8 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import endpoints from '../../../../src/js/server/endpoint/endpoints.js';
+import serverTree from '../../../../src/js/server/index.js';
+
+const { endpoints } = serverTree.endpoint;
 
 describe('server endpoints', () => {
     it('getAll', () => {
@@ -12,7 +12,7 @@ describe('server endpoints', () => {
     });
 
     it('getOrigin', () => {
-        const eps = { ...adam, ...endpoints, all: [1] };
+        const eps = { ...endpoints, all: [1] };
 
         expect(eps.getOrigin().all).toEqual([1]);
     });

@@ -1,8 +1,8 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import server from '../../../src/js/server/server.js';
+import serverTree from '../../../src/js/server/index.js';
+
+const { server } = serverTree;
 
 async function catchRejection(promise) {
     return await promise.then(
@@ -27,7 +27,6 @@ describe('server', () => {
 
     it('getOrigin', () => {
         const srv = {
-            ...adam,
             ...server,
             endpoint: 'endpoint',
             errorResponse: 'errorResponse',

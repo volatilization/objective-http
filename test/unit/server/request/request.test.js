@@ -1,8 +1,8 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import request from '../../../../src/js/server/request/request.js';
+import serverTree from '../../../../src/js/server/index.js';
+
+const { request } = serverTree.request;
 
 describe('server request', () => {
     it('getStream', () => {
@@ -12,7 +12,7 @@ describe('server request', () => {
     });
 
     it('getOrigin', () => {
-        const req = { ...adam, ...request, stream: 'stream' };
+        const req = { ...request, stream: 'stream' };
 
         expect(req.getOrigin().stream).toBe('stream');
     });

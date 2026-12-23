@@ -1,8 +1,8 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import clientRequest from '../../../../src/js/client/request/request.js';
+import clientTree from '../../../../src/js/client/index.js';
+
+const { request: { request: clientRequest } } = clientTree;
 
 async function catchRejection(promise) {
     return await promise.then(
@@ -50,7 +50,6 @@ describe('client request', () => {
 
     it('getOrigin', () => {
         const req = {
-            ...adam,
             ...clientRequest,
             response: 'response',
             url: 'url',

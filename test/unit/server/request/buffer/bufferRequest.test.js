@@ -1,8 +1,8 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import bufferRequest from '../../../../../src/js/server/request/buffer/bufferRequest.js';
+import serverTree from '../../../../../src/js/server/index.js';
+
+const { bufferRequest } = serverTree.request.buffer;
 
 async function catchRejection(promise) {
     return await promise.then(
@@ -19,7 +19,7 @@ describe('server buffer request', () => {
     });
 
     it('getOrigin returns the body', () => {
-        const req = { ...adam, ...bufferRequest, body: Buffer.from('hi') };
+        const req = { ...bufferRequest, body: Buffer.from('hi') };
 
         expect(req.getOrigin().body).toBe(req.body);
     });

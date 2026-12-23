@@ -1,13 +1,12 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import response from '../../../../src/js/server/response/response.js';
+import serverTree from '../../../../src/js/server/index.js';
+
+const { response } = serverTree.response;
 
 describe('server response', () => {
     it('getOrigin', () => {
         const res = {
-            ...adam,
             ...response,
             status: 'status',
             headers: 'headers',

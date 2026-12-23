@@ -1,8 +1,8 @@
-import adam from 'objective-gen';
-
 import { describe, it, expect } from 'bun:test';
 
-import endpoint from '../../../../src/js/server/endpoint/endpoint.js';
+import serverTree from '../../../../src/js/server/index.js';
+
+const { endpoint } = serverTree.endpoint;
 
 describe('server endpoint', () => {
     it('getRequest and getResponse', () => {
@@ -14,7 +14,6 @@ describe('server endpoint', () => {
 
     it('getOrigin', () => {
         const ep = {
-            ...adam,
             ...endpoint,
             request: 'request',
             response: 'response',
