@@ -8,17 +8,21 @@ export default {
     },
 
     getRoute() {
-        if (this.implementation.route !== undefined) {
-            return this.implementation.route;
+        if (this.getImplementation().route !== undefined) {
+            return this.getImplementation().route;
         }
 
-        return this.implementation.getRoute();
+        return this.getImplementation().getRoute();
+    },
+
+    getImplementation() {
+        return this.implementation;
     },
 
     async handle() {
         const receivedRequest = await this.getRequest().receive();
 
-        const handleResult = await this.implementation.handle({
+        const handleResult = await this.getImplementation().handle({
             headers: receivedRequest.getHeaders(),
             query: receivedRequest.getQuery(),
             pathParams: receivedRequest.pathParams,

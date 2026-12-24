@@ -73,3 +73,42 @@ const postRes = await {
 
 `send()` resolves with the response object.
 `ok()` returns `true` for status codes in the 2xx range.
+
+## Tracing example
+
+The `traceRequest` mixin wraps `send()` with a span and injects propagation
+headers. It is OpenTelemetry-agnostic: `tracer.startSpan(name, options,
+traceContext)` returns a span with `setAttributes`, `setStatus`,
+`recordException` and `end`; `propagator.inject(headers)` adds its
+propagation headers (`traceparent`) to a plain object of request headers and
+returns it. Pass the parent context extracted on the server via the
+`traceContext` data field to join the ongoing trace.
+
+```javascript
+import clientTree from 'objective-http';
+import clientTraceTree from 'objective-http/src/js/client/trace/index.js';
+
+const {
+    request: { traceRequest },
+} = clientTraceTree;
+
+const myTracedRequest = {
+    ...traceRequest,
+    tracer: otelTracer,
+    propagator: otelPropagator,
+    // optional: parent context from the server-side span
+    traceContext,
+};
+
+const res = await {
+    ...myTracedRequest,
+    url: 'http://example.com/api',
+    options: { method: 'POST' },
+    body: { foo: 'bar' },
+}.send();
+```
+
+The span is named `<method> <path>` with `http.request.method`, `url.full`,
+`server.address`, `server.port` and `http.response.status_code` attributes.
+A failed `fetch` is recorded on the span (status ERROR) and re-thrown as the
+usual `REQUEST_ERROR`.

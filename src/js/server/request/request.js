@@ -3,8 +3,16 @@ export default {
         return this.stream;
     },
 
+    getUrl() {
+        if (!this.url) {
+            this.url = new URL(this.getStream().url);
+        }
+
+        return this.url;
+    },
+
     getQuery() {
-        return new URL(this.getStream().url).searchParams;
+        return this.getUrl().searchParams;
     },
 
     getHeaders() {

@@ -222,3 +222,38 @@ const myErrorResponse = {
 The server sends any error thrown during request handling through
 `errorResponse`. Requests no route matched (`Bun.serve`'s `fetch` fallback)
 are sent through it with a `ENDPOINT_NOT_IMPLEMENTED` error.
+
+## Tracing example
+
+The `traceEndpoint` mixin wraps `handle()` with a span. It is
+OpenTelemetry-agnostic: the tracer and propagator are plain data fields with
+a small contract — `tracer.startSpan(name, options, traceContext)` returns a
+span with `setAttributes`, `setStatus`, `recordException` and `end`;
+`propagator.extract(headers)` returns the parent context from the request
+headers. Numeric span kind and status constants follow the OpenTelemetry
+conventions, so an adapter over `@opentelemetry/api` passes its own enums
+straight through.
+
+```javascript
+import serverTree from 'objective-http';
+import serverTraceTree from 'objective-http/src/js/server/trace/index.js';
+
+const { endpoint } = serverTree;
+const {
+    endpoint: { traceEndpoint },
+} = serverTraceTree;
+
+const tracedEndpoint = {
+    ...traceEndpoint,
+    origin: endpoint,
+    tracer: otelTracer,
+    propagator: otelPropagator,
+};
+```
+
+Every `handle()` call then produces one span named `<method> <route>` with
+`http.request.method`, `http.route`, `url.full`, `server.address`,
+`server.port` and `http.response.status_code` attributes. A handler error is
+recorded on the span (`recordException`, status ERROR) and re-thrown, so it
+still reaches `errorResponse` through `Bun.serve`'s error callback. Requests
+no route matched never reach an endpoint and therefore produce no span.

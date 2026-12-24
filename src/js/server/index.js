@@ -3,6 +3,7 @@ import server from './server.js';
 import servers from './servers.js';
 import endpoint from './endpoint/endpoint.js';
 import endpoints from './endpoint/endpoints.js';
+import traceEndpoint from './endpoint/trace/traceEndpoint.js';
 import request from './request/request.js';
 import bufferRequest from './request/buffer/bufferRequest.js';
 import jsonBufferRequest from './request/buffer/type/jsonBufferRequest.js';
@@ -22,6 +23,9 @@ export default {
     endpoint: {
         endpoint: { ...adam, ...endpoint },
         endpoints: { ...adam, ...endpoint, ...endpoints },
+        trace: {
+            traceEndpoint: { ...adam, ...endpoint, ...traceEndpoint },
+        },
     },
     request: {
         request: { ...adam, ...request },
